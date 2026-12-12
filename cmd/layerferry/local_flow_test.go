@@ -169,10 +169,23 @@ func TestLocalImageManagementFlow(t *testing.T) {
 	if len(m.transfer.selected(m)) != 2 {
 		t.Fatal("multi-select failed")
 	}
+	if out := os.Getenv("DOCKER_UI_PREVIEW_DIR"); out != "" {
+		if err = os.MkdirAll(out, 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err = sess.Screenshot(filepath.Join(out, "transfer.png")); err != nil {
+			t.Fatal(err)
+		}
+	}
 	click("导出镜像")
 	advance()
 	if !m.transfer.modalOpen || m.transfer.modalKind != "export" {
 		t.Fatal("export modal missing")
+	}
+	if out := os.Getenv("DOCKER_UI_PREVIEW_DIR"); out != "" {
+		if err = sess.Screenshot(filepath.Join(out, "export.png")); err != nil {
+			t.Fatal(err)
+		}
 	}
 	outDir := t.TempDir()
 	dirCalls := 0
@@ -223,6 +236,11 @@ func TestLocalImageManagementFlow(t *testing.T) {
 	}
 	m.transfer.target = m.registries[0]
 	frame()
+	if out := os.Getenv("DOCKER_UI_PREVIEW_DIR"); out != "" {
+		if err = sess.Screenshot(filepath.Join(out, "upload.png")); err != nil {
+			t.Fatal(err)
+		}
+	}
 	for _, hit := range sess.Driver().Snapshot().Hits {
 		if hit.Layer > 0 && (hit.Label == "目标镜像名称" || hit.Label == "目标 Tag" || hit.Label == ref || hit.Label == alias) {
 			t.Fatal("obsolete upload input")

@@ -22,7 +22,8 @@ $zip = Join-Path $build "LayerFerry-$Version-windows-amd64.zip"
 try {
     New-Item -ItemType Directory -Path $stage | Out-Null
     Copy-Item -LiteralPath $exe -Destination $stage
-    Copy-Item -LiteralPath 'README.md' -Destination $stage
+    Copy-Item -LiteralPath 'README.md','README.zh-CN.md' -Destination $stage
+    Copy-Item -LiteralPath 'docs' -Destination $stage -Recurse
     Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip -Force
     $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash.ToLowerInvariant()
     "$hash  $([IO.Path]::GetFileName($zip))" | Set-Content -LiteralPath "$zip.sha256" -Encoding ascii

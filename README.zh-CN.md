@@ -1,0 +1,195 @@
+# LayerFerry（镜渡）
+
+**自由流转镜像，连接不同仓库。**
+
+[English](README.md) | 简体中文
+
+LayerFerry 是一款独立的 Windows Docker / OCI 容器镜像管理工具，无需安装 Docker Engine 或运行 Docker Daemon，即可浏览仓库、拉取镜像、离线导入导出以及跨仓库同步。
+
+![LayerFerry 深色主题仓库管理界面](docs/screenshots/registry.png)
+
+**Windows AMD64 · 绿色便携 · Go + Viva 原生 GUI · Beta**
+
+[快速开始](#快速开始) · [功能特性](#功能特性) · [界面截图](#界面截图) · [源码构建](#源码构建) · [当前限制](#当前限制)
+
+## 功能特性
+
+| 模块 | 功能 |
+| --- | --- |
+| 仓库管理 | Docker Registry V2、Docker Hub、Harbor、Nexus；保存凭据、自定义 CA、可信 Token 服务 |
+| 镜像查询 | 仓库与 Tag 搜索、自动匹配仓库、Docker Hub `library/` 补全、Manifest 及平台详情 |
+| 本地镜像 | OCI Image Layout、SHA-256 内容寻址存储（CAS）、共享 Blob 复用、完整多架构拉取、添加 Tag、垃圾回收 |
+| 批量传输 | Docker/OCI 归档导入、逐镜像独立导出 `.tar` 或 `.tar.gz`、保留源名称和 Tag 的批量上传 |
+| 仓库同步 | 流式直传或本地中转、同步模板、配对前缀映射、固定 Digest 的预览计划及冲突策略 |
+| 稳定性 | 有界任务队列、取消、安全重试、Blob 断点续传、磁盘配额与网络空闲超时 |
+| 桌面体验 | 原生文件选择窗口、深色/浅色/跟随系统主题、便携 EXE、持久化设置 |
+
+## 快速开始
+
+### 直接运行
+
+1. 在 [GitHub Releases](https://github.com/meilonme/layer-ferry/releases) 查看 Windows AMD64 发布包。如果尚未发布，可[自行构建](#源码构建)。
+2. 将 ZIP 完整解压到可写目录。
+3. 双击 `LayerFerry.exe`，无需 Docker Engine、Go 或额外运行环境。
+
+项目目前仍处于 Beta 阶段，执行大规模迁移前请备份数据，并先在非生产仓库测试。
+
+### 浏览及拉取镜像
+
+进入「远程仓库」，添加仓库并配置类型、鉴权信息。Docker Hub 地址使用 `https://registry-1.docker.io`，类型选择 Docker Hub，公开命名空间可填写 `library`。
+
+进入「远程镜像」，搜索格式为 `[仓库地址/]镜像路径[:Tag]`：
+
+```text
+nginx:latest
+library/nginx:alpine
+registry-1.docker.io/nginx:latest
+harbor.example.com/project/backend:v1
+```
+
+输入仓库地址时自动匹配已配置的仓库。支持目录查询时进行路径及 Tag 模糊匹配，目录不可用时支持精确镜像查询。选择 Tag 后自动显示详情，点击拉取到本地即可下载完整平台镜像，并保留完整源引用。
+
+### 镜像传输
+
+在「镜像传输」页面选择一个或多个镜像。导入选择文件后立即执行；导出将每个选中的引用分别打包；上传至目标仓库时保留源镜像名称及 Tag。
+
+| 归档格式 | 适用场景 |
+| --- | --- |
+| Docker Archive | 单架构镜像、Docker 风格归档 |
+| OCI Archive | 多架构镜像、保留原始 OCI Digest |
+
+两种格式均支持 `.tar` 和 `.tar.gz`。导出文件名为 `{镜像名称}_{Tag}.{后缀}`，名称中的命名空间分隔符替换为下划线，例如 `library_nginx_latest.tar.gz`。不覆盖已有文件。
+
+### 跨仓库同步
+
+选择源仓库和目标仓库，每行输入一个同步表达式：
+
+```text
+library/nginx:latest
+library/redis:*
+project/*
+library/nginx:1.28 => mirror/nginx:stable
+```
+
+按需添加前缀映射：
+
+| 移除源前缀 | 添加目标前缀 | 映射结果 |
+| --- | --- | --- |
+| `library` | `mirror` | `library/nginx:latest` → `mirror/nginx:latest` |
+| `project` | `backup` | `project/backend:v1` → `backup/backend:v1` |
+
+多个源前缀匹配时选择最长项，仅应用同一行目标前缀；显式映射不使用前缀规则。源前缀留空为兜底规则，目标留空仅移除，重复源前缀报错。
+
+配置可保存为可复用模板，临时模板也支持持久化。选择流式直传或本地中转，并设置冲突策略。**先预览同步计划，再确认执行。** 相同 Digest 自动跳过，未明确允许时不覆盖冲突 Tag。
+
+## 界面截图
+
+以下截图来自 Viva GUI 实际渲染，使用隔离测试仓库及模拟镜像数据，不包含真实仓库凭据。当前软件界面为中文，README 提供中英文两个版本。
+
+### 远程镜像查询
+
+![远程镜像搜索、Tag 及多架构详情](docs/screenshots/remote-images.png)
+
+### 批量镜像传输
+
+![多选镜像传输页面](docs/screenshots/transfer.png)
+
+| 导出归档 | 上传镜像 |
+| --- | --- |
+| ![批量导出弹窗](docs/screenshots/export.png) | ![批量上传弹窗](docs/screenshots/upload.png) |
+
+### 跨仓库同步
+
+![同步模板和配对前缀映射](docs/screenshots/sync.png)
+
+![固定 Digest 的同步计划预览](docs/screenshots/sync-plan.png)
+
+### 本地存储及外观
+
+| 垃圾回收 | 浅色主题 |
+| --- | --- |
+| ![本地镜像垃圾回收确认窗口](docs/screenshots/local-gc.png) | ![浅色主题仓库管理](docs/screenshots/registry-light.png) |
+
+## 存储与安全
+
+- 仓库凭据保存至 Windows Credential Manager，不写入 SQLite。鉴权要求 HTTPS，跨域 Token 服务须显式加入可信地址，Docker Hub 官方认证地址为内置例外。
+- 本地存储在登记引用前校验 Blob 长度及 SHA-256。删除引用不立即删除共享 Blob，垃圾回收需要确认。
+- 支持 HTTP Range 的仓库可断点续传。排队任务支持取消，重启时未完成任务标记为中断，不自动重放。
+- 默认数据目录为 EXE 同目录的 `data/`，可通过 `LAYERFERRY_DATA_DIR` 覆盖。镜像存储目录可以独立配置。
+
+| 资源保护 | 默认值 |
+| --- | --- |
+| 本地镜像存储上限 | 100 GiB |
+| 单次拉取上限 | 20 GiB |
+| 磁盘保留空间 | 2 GiB |
+| 响应体读取空闲超时 | 60 秒 |
+
+以上参数可在设置页面修改，重启后生效。存储配额属于应用级限制，不是操作系统硬配额。
+
+### 从 Docker UI 升级
+
+关闭旧版并备份数据，将 `LayerFerry.exe` 放在原 `DockerUI.exe` 所在目录，保留原有 `data/`。旧环境变量 `DOCKER_UI_DATA_DIR`、凭据服务标识及存储锁仍兼容。程序不会自动迁移或删除原有镜像。
+
+## 源码构建
+
+开发环境：Windows AMD64、Go 1.26 或更高版本。脚本也支持项目内的便携工具链 `.tools/go/bin/go.exe`。
+
+```powershell
+git clone https://github.com/meilonme/layer-ferry.git
+cd layer-ferry
+powershell -ExecutionPolicy Bypass -File scripts/build.ps1
+```
+
+构建生成 `build/LayerFerry.exe` 和 `build/LayerFerry.ico`。
+
+生成带版本号及 SHA-256 校验值的便携 ZIP：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/release.ps1 -Version 0.9.0-beta.18
+```
+
+回归测试及依赖漏洞检查：
+
+```powershell
+go test ./...
+go vet ./...
+powershell -ExecutionPolicy Bypass -File scripts/audit.ps1 -BinaryPath build/LayerFerry.exe
+```
+
+发布脚本禁用 CGO，并通过 Viva 添加 Windows 图标及版本资源。依赖扫描使用 govulncheck，覆盖指定范围内的已知 Go 漏洞。
+
+## 项目结构
+
+```text
+cmd/layerferry/       桌面程序及 GUI 测试
+cmd/winresources/    Windows EXE 资源生成
+internal/registry/   仓库协议、认证及 Provider
+internal/store/      OCI 内容存储、归档及传输
+internal/syncer/     同步计划及执行
+internal/task/       任务调度、取消及历史
+internal/database/   SQLite 元数据及模板
+scripts/             构建、发布和漏洞扫描脚本
+docs/                使用指南、验收报告及截图
+```
+
+## 当前限制
+
+- 当前桌面目标为 Windows AMD64，不负责 Docker Engine 或容器运行管理。
+- Docker Archive 仅支持单架构导出，完整多架构镜像请使用 OCI Archive。暂不支持无 Tag 归档导入、OCI referrers 及部分镜像层编码。
+- Docker Hub 私有目录暂不支持枚举，具备相应权限时可通过精确路径查询私有镜像。
+- 同步冲突检查并非仓库端原子比较交换，并发写入场景建议使用 Tag 不可变策略。
+- 断点续传适用于本地 Blob 下载，不适用于远程上传或流式直传。真实 Nexus、生产仓库写入及物理磁盘耗尽仍待验收。
+- EXE 尚未进行代码签名。漏洞扫描通过不代表不存在其他安全问题。
+
+## 项目文档
+
+- [English README](README.md)
+- [详细使用指南](docs/user-guide.zh-CN.md)
+- [开发路线](docs/roadmap.md)
+- [安全审查报告](docs/security-review.md)
+- [依赖漏洞审查](docs/dependency-audit.md)
+- [P1 验收报告](docs/p1-acceptance.md)
+
+## 致谢
+
+基于 [Go](https://go.dev/)、[Viva](https://github.com/vivaui/viva)、[go-containerregistry](https://github.com/google/go-containerregistry) 及 SQLite 开发。桌面布局参考 [Motty](https://github.com/t8y2/motty)。
