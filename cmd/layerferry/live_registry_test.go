@@ -9,6 +9,7 @@ import (
 	"fmt"
 	v1 "github.com/google/go-containerregistry/pkg/v1"
 	"io"
+	"layerferry/internal/brand"
 	"layerferry/internal/database"
 	"layerferry/internal/registry"
 	"net/url"
@@ -22,9 +23,9 @@ import (
 // Opt-in read-only acceptance check. Never migrate the real database or
 // write images/tags to production registries.
 func TestMountedRegistryReadOnly(t *testing.T) {
-	file := os.Getenv("DOCKER_UI_LIVE_DB")
+	file := brand.Env("LIVE_DB")
 	if file == "" {
-		t.Skip("set DOCKER_UI_LIVE_DB to an existing metadata.db")
+		t.Skip("set LAYERFERRY_LIVE_DB to an existing metadata.db")
 	}
 	if _, err := os.Stat(file); err != nil {
 		t.Skip("no existing metadata database")

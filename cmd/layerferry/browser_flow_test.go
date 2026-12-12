@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"layerferry/internal/brand"
 	"layerferry/internal/database"
 	"layerferry/internal/registry"
 	"layerferry/internal/store"
@@ -196,7 +197,7 @@ func TestRemoteBrowserFlow(t *testing.T) {
 	if !headerFound {
 		t.Fatal("single-line registry header missing")
 	}
-	if out := os.Getenv("DOCKER_UI_PREVIEW_DIR"); out != "" {
+	if out := brand.Env("PREVIEW_DIR"); out != "" {
 		if err = os.MkdirAll(out, 0700); err != nil {
 			t.Fatal(err)
 		}

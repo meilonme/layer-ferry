@@ -10,11 +10,7 @@ Move images. Bridge registries.
 
 ## 直接运行
 
-将 Windows AMD64 Beta 便携包完整解压至可写目录，双击 LayerFerry.exe。无需 Docker、Go 或安装程序。生产迁移前请先在测试仓库验证；旧版数据目录升级前请退出软件并备份。
-
-## 从 Docker UI 升级
-
-关闭旧程序，将 LayerFerry.exe 放在旧 DockerUI.exe 所在目录（保留原 data/ 目录），即可沿用 SQLite、CAS、设置和同步模板。若设置了独立数据目录，继续使用原路径；新环境变量 LAYERFERRY_DATA_DIR 优先，旧 DOCKER_UI_DATA_DIR 仍支持。默认目录不可写时，已有的系统配置目录 DockerUI 优先复用，新安装使用 LayerFerry。Windows Credential Manager 服务标识 DockerUI.Registry.v1 和数据目录锁 .docker-ui.lock 保留用于兼容旧版，不会复制或重置凭据，也不会自动迁移、合并或删除数据。新日志以 layerferry- 开头，旧日志继续适用原有保留策略。其他测试专用 DOCKER_UI_* 环境变量保持不变。
+将 Windows AMD64 Beta 便携包完整解压至可写目录，双击 LayerFerry.exe。无需 Docker、Go 或安装程序。生产迁移前请先在测试仓库验证；升级软件前请退出程序并备份数据目录。
 
 ## 开发
 
@@ -30,9 +26,9 @@ powershell -ExecutionPolicy Bypass -File scripts/build.ps1
 
 ## 界面
 
-Beta.4 采用参考 [Motty](https://github.com/t8y2/motty) 的深色桌面布局：独立品牌图标、左对齐线性导航图标、灰蓝选中态、统一主题色、分组卡片和紧凑双列仓库编辑表单。可通过 DOCKER_UI_PREVIEW_DIR 环境变量启用 TestAppearancePreview 离屏渲染截图（仅合成样例数据）。
+Beta.4 采用参考 [Motty](https://github.com/t8y2/motty) 的深色桌面布局：独立品牌图标、左对齐线性导航图标、灰蓝选中态、统一主题色、分组卡片和紧凑双列仓库编辑表单。可通过 LAYERFERRY_PREVIEW_DIR 环境变量启用 TestAppearancePreview 离屏渲染截图（仅合成样例数据）。
 
-Beta.7 在设置 → 外观提供深色、浅色、跟随系统三种主题，切换立即生效并保存在现有 SQLite settings 表，旧版默认保持深色。跟随系统监听 Windows 应用模式变化；未知偏好回退深色。原生系统标题栏及系统文件对话框仍遵循 Windows 自身的外观规则。
+Beta.7 在设置 → 外观提供深色、浅色、跟随系统三种主题，切换立即生效并保存在现有 SQLite settings 表，默认使用深色主题。跟随系统监听 Windows 应用模式变化；未知偏好回退深色。原生系统标题栏及系统文件对话框仍遵循 Windows 自身的外观规则。
 
 ## 仓库配置
 
@@ -90,7 +86,7 @@ Registry 下载采用按 Digest 命名的 .resume- 临时文件。网络中断�
 
 在已有挂载仓库后，可用以下 PowerShell 命令检查 Harbor/Nexus 目录、Tag、Manifest、抽样小 Config Blob 的 SHA256 与 HTTP Range。使用现有数据库只读打开和已保存的凭据，不迁移数据库、不写入远程镜像，不打印凭据或 Blob 内容。
 
-    $env:DOCKER_UI_LIVE_DB = Join-Path (Get-Location) 'build/data/metadata.db'
+    $env:LAYERFERRY_LIVE_DB = Join-Path (Get-Location) 'build/data/metadata.db'
     & .tools/go/bin/go.exe test -count=1 -v ./cmd/layerferry -run '^TestMountedRegistryReadOnly$'
 
 没有对应类型挂载时跳过；远程写入兼容性需要独立测试仓库。
@@ -110,7 +106,7 @@ Registry 下载采用按 Digest 命名的 .resume- 临时文件。网络中断�
 在 Windows 环境下执行以下命令。测试使用独立临时数据库和本地模拟 Registry，不读取实际用户数据或凭据。确认截图内容后，可更新 docs/screenshots/ 中的对应 PNG 文件。
 
 ```powershell
-$env:DOCKER_UI_PREVIEW_DIR = Join-Path (Get-Location) 'build/readme-preview'
+$env:LAYERFERRY_PREVIEW_DIR = Join-Path (Get-Location) 'build/readme-preview'
 go test -count=1 ./cmd/layerferry -run '^(TestAppearancePreview|TestRemoteBrowserFlow|TestLocalImageManagementFlow|TestSyncControls|TestSyncPreviewConfirmation)$'
-Remove-Item Env:DOCKER_UI_PREVIEW_DIR
+Remove-Item Env:LAYERFERRY_PREVIEW_DIR
 ```

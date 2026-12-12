@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"layerferry/internal/brand"
 	"layerferry/internal/database"
 	"layerferry/internal/registry"
 	"layerferry/internal/store"
@@ -169,7 +170,7 @@ func TestLocalImageManagementFlow(t *testing.T) {
 	if len(m.transfer.selected(m)) != 2 {
 		t.Fatal("multi-select failed")
 	}
-	if out := os.Getenv("DOCKER_UI_PREVIEW_DIR"); out != "" {
+	if out := brand.Env("PREVIEW_DIR"); out != "" {
 		if err = os.MkdirAll(out, 0700); err != nil {
 			t.Fatal(err)
 		}
@@ -182,7 +183,7 @@ func TestLocalImageManagementFlow(t *testing.T) {
 	if !m.transfer.modalOpen || m.transfer.modalKind != "export" {
 		t.Fatal("export modal missing")
 	}
-	if out := os.Getenv("DOCKER_UI_PREVIEW_DIR"); out != "" {
+	if out := brand.Env("PREVIEW_DIR"); out != "" {
 		if err = sess.Screenshot(filepath.Join(out, "export.png")); err != nil {
 			t.Fatal(err)
 		}
@@ -236,7 +237,7 @@ func TestLocalImageManagementFlow(t *testing.T) {
 	}
 	m.transfer.target = m.registries[0]
 	frame()
-	if out := os.Getenv("DOCKER_UI_PREVIEW_DIR"); out != "" {
+	if out := brand.Env("PREVIEW_DIR"); out != "" {
 		if err = sess.Screenshot(filepath.Join(out, "upload.png")); err != nil {
 			t.Fatal(err)
 		}
@@ -298,7 +299,7 @@ func TestLocalImageManagementFlow(t *testing.T) {
 	if !d.open || !d.ready || !strings.Contains(d.status, "预计可回收0个Blob、0个残留临时文件") {
 		t.Fatalf("bad GC preview: %+v", d)
 	}
-	if out := os.Getenv("DOCKER_UI_PREVIEW_DIR"); out != "" {
+	if out := brand.Env("PREVIEW_DIR"); out != "" {
 		if err = os.MkdirAll(out, 0700); err != nil {
 			t.Fatal(err)
 		}

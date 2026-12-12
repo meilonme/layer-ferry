@@ -126,10 +126,6 @@ Captured from the actual Viva GUI using isolated test registries and synthetic i
 
 These limits can be changed in Settings and take effect after restarting. The storage limit is application-level, not an OS disk quota.
 
-### Upgrade from Docker UI
-
-Close the old application, back up the data directory, and place `LayerFerry.exe` beside the former `DockerUI.exe`. Keep the existing `data/` directory. The legacy `DOCKER_UI_DATA_DIR` environment variable, credential service identifier and storage locks remain compatible. No automatic image migration or deletion is performed.
-
 ## Build from source
 
 Requirements: Windows AMD64 and Go 1.26 or later. The scripts also recognize a portable Go installation at `.tools/go/bin/go.exe`.

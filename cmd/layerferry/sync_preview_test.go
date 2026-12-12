@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"layerferry/internal/brand"
 	"layerferry/internal/database"
 	"layerferry/internal/registry"
 	"layerferry/internal/syncer"
@@ -124,7 +125,7 @@ func TestSyncPreviewConfirmation(t *testing.T) {
 	if s.plan.Entries[0].TargetRepo != "mirror/nginx" || s.plan.Entries[1].TargetRepo != "backup/backend" {
 		t.Fatal("cross product mapping")
 	}
-	if out := os.Getenv("DOCKER_UI_PREVIEW_DIR"); out != "" {
+	if out := brand.Env("PREVIEW_DIR"); out != "" {
 		if err = os.MkdirAll(out, 0700); err != nil {
 			t.Fatal(err)
 		}

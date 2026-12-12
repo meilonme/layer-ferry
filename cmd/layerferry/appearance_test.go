@@ -4,6 +4,7 @@ import (
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/headless"
 	"github.com/vivaui/viva/ui"
+	"layerferry/internal/brand"
 	"layerferry/internal/database"
 	"layerferry/internal/registry"
 	"layerferry/internal/store"
@@ -15,7 +16,7 @@ import (
 
 // Render the real Windows layout with only synthetic sample data.
 func TestAppearancePreview(t *testing.T) {
-	out := os.Getenv("DOCKER_UI_PREVIEW_DIR")
+	out := brand.Env("PREVIEW_DIR")
 	if out == "" {
 		t.Skip("opt-in screenshots")
 	}

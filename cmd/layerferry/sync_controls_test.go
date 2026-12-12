@@ -1,6 +1,7 @@
 package main
 
 import (
+	"layerferry/internal/brand"
 	"layerferry/internal/database"
 	"layerferry/internal/registry"
 	"layerferry/internal/syncer"
@@ -230,7 +231,7 @@ func TestSyncControls(t *testing.T) {
 		t.Fatal("preview did not close")
 	}
 	s.plan = nil
-	if out := os.Getenv("DOCKER_UI_PREVIEW_DIR"); out != "" {
+	if out := brand.Env("PREVIEW_DIR"); out != "" {
 		if err = os.MkdirAll(out, 0700); err != nil {
 			t.Fatal(err)
 		}

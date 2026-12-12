@@ -126,10 +126,6 @@ library/nginx:1.28 => mirror/nginx:stable
 
 以上参数可在设置页面修改，重启后生效。存储配额属于应用级限制，不是操作系统硬配额。
 
-### 从 Docker UI 升级
-
-关闭旧版并备份数据，将 `LayerFerry.exe` 放在原 `DockerUI.exe` 所在目录，保留原有 `data/`。旧环境变量 `DOCKER_UI_DATA_DIR`、凭据服务标识及存储锁仍兼容。程序不会自动迁移或删除原有镜像。
-
 ## 源码构建
 
 开发环境：Windows AMD64、Go 1.26 或更高版本。脚本也支持项目内的便携工具链 `.tools/go/bin/go.exe`。
