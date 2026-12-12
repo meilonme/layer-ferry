@@ -130,6 +130,19 @@ Captured from the actual Viva GUI using isolated test registries and synthetic i
 
 These limits can be changed in Settings and take effect after restarting. The storage limit is application-level, not an OS disk quota.
 
+## Automated releases
+
+GitHub Actions builds and tests Windows AMD64 packages on pushes to `main`, pull requests, and manual runs. To publish a version, push a version tag pointing to the intended commit:
+
+```bash
+git tag -a v0.9.0-beta.19 -m "LayerFerry v0.9.0-beta.19"
+git push origin v0.9.0-beta.19
+```
+
+Use a new, unused version for subsequent releases. The workflow validates the tag, builds with Go 1.27.5, runs tests and vet, checks the portable ZIP, and publishes the ZIP and its `.sha256` file to [GitHub Releases](https://github.com/meilonme/layer-ferry/releases). Prerelease tags are marked as prereleases; stable versions are published normally. Ordinary branch builds only create Actions artifacts. Existing releases are not overwritten.
+
+Track progress in [Actions](https://github.com/meilonme/layer-ferry/actions/workflows/build-release.yml).
+
 ## Build from source
 
 Requirements: Windows AMD64 and Go 1.26 or later. The scripts also recognize a portable Go installation at `.tools/go/bin/go.exe`.

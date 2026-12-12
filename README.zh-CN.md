@@ -130,6 +130,19 @@ library/nginx:1.28 => mirror/nginx:stable
 
 以上参数可在设置页面修改，重启后生效。存储配额属于应用级限制，不是操作系统硬配额。
 
+## 自动构建与发布
+
+GitHub Actions 在 `main` 分支推送、Pull Request 及手动运行时自动编译和测试 Windows AMD64 包。发布版本时，在目标提交上创建版本 Tag 并推送：
+
+```bash
+git tag -a v0.9.0-beta.19 -m "LayerFerry v0.9.0-beta.19"
+git push origin v0.9.0-beta.19
+```
+
+后续发布请使用尚未使用的新版本号。工作流校验 Tag，使用 Go 1.27.5 构建，执行测试和 Go Vet，校验便携 ZIP，然后将 ZIP 及 `.sha256` 文件自动发布到 [GitHub Releases](https://github.com/meilonme/layer-ferry/releases)。带预发布后缀的版本自动标记为预发布，正式版本正常发布。普通分支构建仅生成 Actions 构建产物，不覆盖已有 Release。
+
+在 [Actions](https://github.com/meilonme/layer-ferry/actions/workflows/build-release.yml) 查看执行进度。
+
 ## 源码构建
 
 开发环境：Windows AMD64、Go 1.26 或更高版本。脚本也支持项目内的便携工具链 `.tools/go/bin/go.exe`。
