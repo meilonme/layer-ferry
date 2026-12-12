@@ -49,7 +49,7 @@ func newMountedBrowser(r database.Registry) browser {
 func (b *browser) displayName() string {
 	name := b.registryName
 	if name == "" {
-		name = "临时仓库"
+		name = L("临时仓库")
 	}
 	provider := b.provider
 	if registry.IsDockerHub(b.address) {
@@ -57,7 +57,7 @@ func (b *browser) displayName() string {
 	}
 	address := b.address
 	if address == "" {
-		address = "未配置地址"
+		address = L("未配置地址")
 	}
 	return name + " · " + providerLabel(provider) + " · " + address
 }
@@ -278,7 +278,7 @@ func (b *browser) view(c ui.C, m *model) {
 		ui.Row(c).Items(ui.Center).Gap(8).Children(func() {
 			ui.Text(c, b.displayName()).Bold().Grow(1).Ellipsis().EllipsisTooltip(true)
 			if b.mounted {
-				if ui.Button(c, "编辑仓库与鉴权").Outline().Disabled(busy || m.localBusy || m.tasks.ActiveCount() > 0).Clicked() {
+				if ui.Button(c, L("编辑仓库与鉴权")).Outline().Disabled(busy || m.localBusy || m.tasks.ActiveCount() > 0).Clicked() {
 					for _, r := range m.registries {
 						if r.Address == b.address {
 							m.openRegistry(r)
@@ -291,11 +291,11 @@ func (b *browser) view(c ui.C, m *model) {
 				if b.showConnection {
 					label = "收起连接设置"
 				}
-				if ui.Button(c, label).Outline().Clicked() {
+				if ui.Button(c, L(label)).Outline().Clicked() {
 					b.showConnection = !b.showConnection
 				}
 			}
-			if ui.Button(c, "切换仓库").Ghost().Clicked() {
+			if ui.Button(c, L("切换仓库")).Ghost().Clicked() {
 				m.page = "远程仓库"
 			}
 		})
@@ -319,7 +319,7 @@ func (b *browser) view(c ui.C, m *model) {
 					b.namespace = "library"
 				}
 			}
-			ui.Label(c, "仓库类型")
+			ui.Label(c, L("仓库类型"))
 			if b.provider == "" {
 				b.provider = registry.ProviderV2
 			}
@@ -333,8 +333,8 @@ func (b *browser) view(c ui.C, m *model) {
 			field(c, "CA 证书路径", &b.caFile, "", busy)
 			field(c, "可信认证服务（HTTPS origin）", &b.trustedOrigins, "https://auth.example.com:8443", busy)
 			field(c, "用户名", &b.username, "匿名时留空", busy)
-			ui.Label(c, "密码 / Token")
-			ui.TextField(c, &b.password, "密码 / Token", "").ReadOnly(busy)
+			ui.Label(c, L("密码 / Token"))
+			ui.TextField(c, &b.password, L("密码 / Token"), L("")).ReadOnly(busy)
 			after := []string{b.address, b.provider, b.apiAddress, b.namespace, b.caFile, b.trustedOrigins, b.username, b.password.Text()}
 			for i, v := range before {
 				if v != after[i] {
@@ -345,51 +345,51 @@ func (b *browser) view(c ui.C, m *model) {
 				}
 			}
 			ui.Row(c).Gap(8).Children(func() {
-				if ui.Button(c, "加载凭据").Outline().Disabled(busy).Clicked() {
+				if ui.Button(c, L("加载凭据")).Outline().Disabled(busy).Clicked() {
 					b.run(m, "load-secret")
 				}
-				if ui.Button(c, "保存凭据").Outline().Disabled(busy).Clicked() {
+				if ui.Button(c, L("保存凭据")).Outline().Disabled(busy).Clicked() {
 					b.run(m, "save-secret")
 				}
-				if ui.Button(c, "删除凭据").DestructiveOutline().Disabled(busy).Clicked() {
+				if ui.Button(c, L("删除凭据")).DestructiveOutline().Disabled(busy).Clicked() {
 					b.run(m, "delete-secret")
 				}
 			})
 		}
 	})
 	ui.Row(c).Gap(8).Children(func() {
-		input := ui.TextField(c, &b.keyword, "镜像搜索", "nginx:latest 或 registry-1.docker.io/nginx:latest").Grow(1).ReadOnly(busy)
-		if ui.Button(c, "查询镜像").Width(100).Disabled(busy).Clicked() || input.Submitted() && !busy {
+		input := ui.TextField(c, &b.keyword, L("镜像搜索"), L("nginx:latest 或 registry-1.docker.io/nginx:latest")).Grow(1).ReadOnly(busy)
+		if ui.Button(c, L("查询镜像")).Width(100).Disabled(busy).Clicked() || input.Submitted() && !busy {
 			b.search(m)
 		}
-		if ui.Button(c, "取消操作").Width(116).Outline().Disabled(b.cancel == nil).Clicked() && b.cancel != nil {
+		if ui.Button(c, L("取消操作")).Width(116).Outline().Disabled(b.cancel == nil).Clicked() && b.cancel != nil {
 			b.cancel()
 		}
 	})
 	ui.Row(c).Gap(8).Children(func() {
 		ref := b.selectedReference()
-		ui.TextField(c.Key("selected-image-path"), &ref, "当前选择镜像", "尚未选择镜像及 Tag").Grow(1).ReadOnly(true)
-		if ui.Button(c, "复制").Width(100).Outline().Disabled(b.repo == "" || b.tag == "").Clicked() {
+		ui.TextField(c.Key("selected-image-path"), &ref, L("当前选择镜像"), L("尚未选择镜像及 Tag")).Grow(1).ReadOnly(true)
+		if ui.Button(c, L("复制")).Width(100).Outline().Disabled(b.repo == "" || b.tag == "").Clicked() {
 			if err := app.SetClipboardText(b.selectedReference()); err != nil {
 				b.result = err.Error()
 			} else {
 				b.result = "已复制完整镜像路径"
 			}
 		}
-		if ui.Button(c, "拉取到本地").Width(116).Disabled(!b.canPull() || m.editor.busy).Clicked() {
+		if ui.Button(c, L("拉取到本地")).Width(116).Disabled(!b.canPull() || m.editor.busy).Clicked() {
 			m.submitBrowserPull(b)
 		}
 	})
 	if b.result != "" {
-		ui.Paragraph(c, b.result, 2)
+		ui.Paragraph(c, L(b.result), 2)
 	}
 	ui.Row(c).Grow(1).Gap(12).Children(func() {
 		ui.Column(c).Grow(2).Gap(6).Children(func() {
-			ui.Text(c, fmt.Sprintf("镜像仓库（%d）", len(b.repos))).Bold()
+			ui.Text(c, L(fmt.Sprintf("镜像仓库（%d）", len(b.repos)))).Bold()
 			ui.Scroll(c).Grow(1).Gap(4).Children(func() {
 				for i, r := range b.repos {
 					if i >= 500 {
-						ui.Text(c, "仅展示前 500 项，请缩小搜索范围。").Muted()
+						ui.Text(c, L("仅展示前 500 项，请缩小搜索范围。")).Muted()
 						break
 					}
 					btn := ui.Button(c.Key("repo-"+r), r).FillWidth().Disabled(b.busy || m.editor.busy)
@@ -402,16 +402,16 @@ func (b *browser) view(c ui.C, m *model) {
 					}
 				}
 				if len(b.repos) == 0 {
-					ui.Text(c, "输入镜像路径并查询。").Muted()
+					ui.Text(c, L("输入镜像路径并查询。")).Muted()
 				}
 			})
 		})
 		ui.Column(c).Grow(1).Gap(6).Children(func() {
-			ui.Text(c, fmt.Sprintf("Tags（%d）", len(b.tags))).Bold()
+			ui.Text(c, L(fmt.Sprintf("Tags（%d）", len(b.tags)))).Bold()
 			ui.Scroll(c).Grow(1).Gap(4).Children(func() {
 				for i, t := range b.tags {
 					if i >= 500 {
-						ui.Text(c, "仅展示前 500 项，请在搜索中追加 :Tag 关键字。").Muted()
+						ui.Text(c, L("仅展示前 500 项，请在搜索中追加 :Tag 关键字。")).Muted()
 						break
 					}
 					btn := ui.Button(c.Key("tag-"+t), t).FillWidth().Disabled(b.busy || m.editor.busy)
@@ -424,7 +424,7 @@ func (b *browser) view(c ui.C, m *model) {
 					}
 				}
 				if len(b.tags) == 0 {
-					ui.Text(c, "选择镜像后显示匹配的 Tag。").Muted()
+					ui.Text(c, L("选择镜像后显示匹配的 Tag。")).Muted()
 				}
 			})
 		})
@@ -433,10 +433,10 @@ func (b *browser) view(c ui.C, m *model) {
 	ui.Column(c).FillWidth().Pad(10).Gap(4).Background(c.Theme().Card).Border(1, c.Theme().Border).Radius(8).Children(func() {
 		lines := detailLines(b.detail)
 		if len(lines) == 0 {
-			ui.Text(c, "选择镜像及 Tag 后自动加载详情。").Muted()
+			ui.Text(c, L("选择镜像及 Tag 后自动加载详情。")).Muted()
 		} else {
 			for _, line := range lines {
-				ui.Paragraph(c, line, 3)
+				ui.Paragraph(c, L(line), 3)
 			}
 		}
 	})

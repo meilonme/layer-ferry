@@ -251,7 +251,7 @@ func (s *syncPage) view(c ui.C, m *model) {
 	choices := append([]database.Registry{{Name: "请选择仓库"}}, m.registries...)
 	label := func(r database.Registry) string {
 		if r.ID == 0 {
-			return "请选择仓库"
+			return L("请选择仓库")
 		}
 		return r.Name + " · " + r.Address
 	}
@@ -276,54 +276,54 @@ func (s *syncPage) view(c ui.C, m *model) {
 	ui.Scroll(c).Grow(1).Gap(10).Children(func() {
 		ui.Row(c).Gap(12).Children(func() {
 			ui.Column(c).Grow(1).Gap(4).Children(func() {
-				ui.Label(c, "源仓库")
+				ui.Label(c, L("源仓库"))
 				ui.Select(c.Key("sync-source"), &s.source, choices, label).FillWidth().Disabled(busy)
-				ui.Switch(c.Key("sync-source-auth"), &s.sourceSaved, "使用保存凭据").Disabled(busy)
+				ui.Switch(c.Key("sync-source-auth"), &s.sourceSaved, L("使用保存凭据")).Disabled(busy)
 			})
 			ui.Column(c).Grow(1).Gap(4).Children(func() {
-				ui.Label(c, "目标仓库")
+				ui.Label(c, L("目标仓库"))
 				ui.Select(c.Key("sync-target"), &s.target, choices, label).FillWidth().Disabled(busy)
-				ui.Switch(c.Key("sync-target-auth"), &s.targetSaved, "使用保存凭据").Disabled(busy)
+				ui.Switch(c.Key("sync-target-auth"), &s.targetSaved, L("使用保存凭据")).Disabled(busy)
 			})
 		})
-		ui.TextArea(c, &s.selection, "镜像列表（每行一项）", "library/nginx:latest\nlibrary/redis:*\nproject/*\nrepo:tag => new/repo:tag").Height(92).ReadOnly(busy)
+		ui.TextArea(c, &s.selection, L("镜像列表（每行一项）"), L("library/nginx:latest\nlibrary/redis:*\nproject/*\nrepo:tag => new/repo:tag")).Height(92).ReadOnly(busy)
 		s.mappingView(c, busy)
 		ui.Row(c).Items(ui.Center).Gap(12).Children(func() {
-			ui.Text(c, "同步模式").Width(80).Muted()
-			ui.Radio(c.Key("sync-direct"), &s.mode, syncer.Direct, "流式直传").Disabled(busy)
-			ui.Radio(c.Key("sync-local"), &s.mode, syncer.Local, "本地中转").Disabled(busy)
+			ui.Text(c, L("同步模式")).Width(100).Muted()
+			ui.Radio(c.Key("sync-direct"), &s.mode, syncer.Direct, L("流式直传")).Disabled(busy)
+			ui.Radio(c.Key("sync-local"), &s.mode, syncer.Local, L("本地中转")).Disabled(busy)
 		})
 		ui.Row(c).Items(ui.Center).Gap(12).Children(func() {
-			ui.Text(c, "冲突策略").Width(80).Muted()
-			ui.Radio(c.Key("sync-report"), &s.policy, syncer.Report, "报告冲突").Disabled(busy)
-			ui.Radio(c.Key("sync-skip"), &s.policy, syncer.Skip, "跳过冲突").Disabled(busy)
-			ui.Radio(c.Key("sync-overwrite"), &s.policy, syncer.Overwrite, "允许覆盖").Disabled(busy)
+			ui.Text(c, L("冲突策略")).Width(100).Muted()
+			ui.Radio(c.Key("sync-report"), &s.policy, syncer.Report, L("报告冲突")).Disabled(busy)
+			ui.Radio(c.Key("sync-skip"), &s.policy, syncer.Skip, L("跳过冲突")).Disabled(busy)
+			ui.Radio(c.Key("sync-overwrite"), &s.policy, syncer.Overwrite, L("允许覆盖")).Disabled(busy)
 		})
 	})
 	ui.Divider(c)
 	ui.Row(c).Gap(8).Children(func() {
-		if ui.Button(c.Key("sync-preview"), "预览同步计划").Disabled(busy).Clicked() {
+		if ui.Button(c.Key("sync-preview"), L("预览同步计划")).Disabled(busy).Clicked() {
 			s.run(m, false)
 		}
 		if s.retrying && s.validPlan(m) && !busy {
-			if ui.Button(c.Key("sync-retry-preview"), "预览重试计划").Outline().Clicked() {
+			if ui.Button(c.Key("sync-retry-preview"), L("预览重试计划")).Outline().Clicked() {
 				s.previewOpen = true
 			}
 		}
 		if len(s.results) > 0 {
-			if ui.Button(c.Key("sync-results"), "查看执行结果").Outline().Disabled(busy).Clicked() {
+			if ui.Button(c.Key("sync-results"), L("查看执行结果")).Outline().Disabled(busy).Clicked() {
 				s.resultOpen = true
 			}
 		}
 		ui.Spacer(c)
-		if ui.Button(c.Key("sync-cancel"), "取消同步").Outline().Disabled(s.taskID == 0).Clicked() {
+		if ui.Button(c.Key("sync-cancel"), L("取消同步")).Outline().Disabled(s.taskID == 0).Clicked() {
 			m.tasks.Cancel(s.taskID)
 		}
 	})
 	if s.plan != nil && !s.validPlan(m) {
-		ui.Text(c, "配置已变化，请重新预览同步计划。").Muted()
+		ui.Text(c, L("配置已变化，请重新预览同步计划。")).Muted()
 	}
 	if s.status != "" {
-		ui.Paragraph(c, s.status, 3)
+		ui.Paragraph(c, L(s.status), 3)
 	}
 }

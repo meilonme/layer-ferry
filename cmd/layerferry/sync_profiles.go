@@ -27,24 +27,24 @@ func (s *syncPage) addMapping(rule syncer.PrefixMapping) {
 }
 func (s *syncPage) mappingView(c ui.C, busy bool) {
 	ui.Row(c).Items(ui.Center).Gap(8).Children(func() {
-		ui.Text(c, "前缀映射").Bold()
+		ui.Text(c, L("前缀映射")).Bold()
 		ui.Spacer(c)
-		if ui.Button(c.Key("prefix-add"), "添加").Icon(plusIcon).Outline().Disabled(busy || len(s.mappings) >= syncer.MaxPrefixMappings).Clicked() {
+		if ui.Button(c.Key("prefix-add"), L("添加")).Icon(plusIcon).Outline().Disabled(busy || len(s.mappings) >= syncer.MaxPrefixMappings).Clicked() {
 			s.addMapping(syncer.PrefixMapping{})
 		}
 	})
 	ui.Row(c).Gap(8).Children(func() {
-		ui.Text(c, "移除源前缀（可选）").Grow(1).Muted()
-		ui.Text(c, "添加目标前缀（可选）").Grow(1).Muted()
+		ui.Text(c, L("移除源前缀（可选）")).Grow(1).Muted()
+		ui.Text(c, L("添加目标前缀（可选）")).Grow(1).Muted()
 		ui.Column(c).Width(36)
 	})
 	remove := -1
 	for i, row := range s.mappings {
 		key := fmt.Sprintf("prefix-%d", row.ID)
 		ui.Row(c.Key(key)).Items(ui.Center).Gap(8).Children(func() {
-			ui.TextField(c.Key(key+"-source"), &row.Source, "移除源前缀", "library").Grow(1).ReadOnly(busy)
-			ui.TextField(c.Key(key+"-target"), &row.Target, "添加目标前缀", "mirror").Grow(1).ReadOnly(busy)
-			if ui.Button(c.Key(key+"-delete"), "删除前缀映射").Icon(trashIcon).IconOnly().Ghost().Color(c.Theme().Danger).Tooltip("删除本行前缀映射").Disabled(busy).Clicked() {
+			ui.TextField(c.Key(key+"-source"), &row.Source, L("移除源前缀"), L("library")).Grow(1).ReadOnly(busy)
+			ui.TextField(c.Key(key+"-target"), &row.Target, L("添加目标前缀"), L("mirror")).Grow(1).ReadOnly(busy)
+			if ui.Button(c.Key(key+"-delete"), L("删除前缀映射")).Icon(trashIcon).IconOnly().Ghost().Color(c.Theme().Danger).Tooltip(L("删除本行前缀映射")).Disabled(busy).Clicked() {
 				remove = i
 			}
 		})
@@ -53,9 +53,9 @@ func (s *syncPage) mappingView(c ui.C, busy bool) {
 		s.mappings = append(s.mappings[:remove], s.mappings[remove+1:]...)
 	}
 	if len(s.mappings) == 0 {
-		ui.Text(c, "未配置前缀映射，保留原镜像名称。").Muted().FontSize(12)
+		ui.Text(c, L("未配置前缀映射，保留原镜像名称。")).Muted().FontSize(12)
 	}
-	ui.Text(c, "最长源前缀优先，仅使用同一行目标前缀；源留空为兜底，目标留空仅移除。").Muted().FontSize(12)
+	ui.Text(c, L("最长源前缀优先，仅使用同一行目标前缀；源留空为兜底，目标留空仅移除。")).Muted().FontSize(12)
 }
 func (s *syncPage) reloadProfiles(m *model) error {
 	profiles, err := m.store.SyncProfiles()
@@ -180,7 +180,7 @@ func (s *syncPage) saveCurrent(m *model) {
 }
 func (s *syncPage) saveAs(m *model) {
 	name := strings.TrimSpace(s.saveAsName)
-	if name == "" || name == "临时模板" {
+	if name == "" || name == "临时模板" || strings.EqualFold(name, "Temporary template") {
 		s.saveAsStatus = "请输入其他有效模板名称"
 		return
 	}
@@ -207,17 +207,17 @@ func (s *syncPage) templateBar(c ui.C, m *model, busy bool) {
 		names = append(names, p.Name)
 	}
 	ui.Row(c).Items(ui.Center).Gap(8).Children(func() {
-		ui.Label(c, "模板")
+		ui.Label(c, L("模板"))
 		ui.Select(c.Key("sync-profile"), &s.profileChoice, names, func(name string) string {
 			if name == "" {
-				return "临时模板"
+				return L("临时模板")
 			}
 			if name == "临时模板" {
-				return name + "（已保存）"
+				return name + L("（已保存）")
 			}
 			return name
 		}).Grow(1).Disabled(busy)
-		if ui.Button(c.Key("sync-save"), "保存").Disabled(busy).Clicked() {
+		if ui.Button(c.Key("sync-save"), L("保存")).Disabled(busy).Clicked() {
 			if s.profileChoice != s.profileName {
 				wanted := s.profileChoice
 				s.selectProfile(m, wanted)
@@ -227,7 +227,7 @@ func (s *syncPage) templateBar(c ui.C, m *model, busy bool) {
 			}
 			s.saveCurrent(m)
 		}
-		if ui.Button(c.Key("sync-save-as"), "另存为").Outline().Disabled(busy).Clicked() {
+		if ui.Button(c.Key("sync-save-as"), L("另存为")).Outline().Disabled(busy).Clicked() {
 			s.saveAsName = ""
 			s.saveAsStatus = ""
 			s.saveAsOpen = true
@@ -236,40 +236,40 @@ func (s *syncPage) templateBar(c ui.C, m *model, busy bool) {
 }
 func (s *syncPage) modal(c ui.C, m *model) {
 	if s.saveAsOpen {
-		ui.Modal(c, &s.saveAsOpen, "另存为模板", ui.ModalSpec{Width: 480, Height: 220}, func() {
+		ui.Modal(c, &s.saveAsOpen, L("另存为模板"), ui.ModalSpec{Width: 480, Height: 220}, func() {
 			field(c, "模板名称", &s.saveAsName, "请输入新模板名称", false)
 			if s.saveAsStatus != "" {
-				ui.Paragraph(c, s.saveAsStatus, 3)
+				ui.Paragraph(c, L(s.saveAsStatus), 3)
 			}
 		}, func() {
-			if ui.Button(c.Key("sync-save-as-cancel"), "取消").Outline().Clicked() {
+			if ui.Button(c.Key("sync-save-as-cancel"), L("取消")).Outline().Clicked() {
 				s.saveAsOpen = false
 			}
-			if ui.Button(c.Key("sync-save-as-confirm"), "确认").Disabled(strings.TrimSpace(s.saveAsName) == "").Clicked() {
+			if ui.Button(c.Key("sync-save-as-confirm"), L("确认")).Disabled(strings.TrimSpace(s.saveAsName) == "").Clicked() {
 				s.saveAs(m)
 			}
 		})
 	}
 	if s.previewOpen {
 		busy := s.taskID != 0
-		ui.Modal(c, &s.previewOpen, "同步计划", ui.ModalSpec{Width: 860, Height: 570, NoClose: busy}, func() {
-			ui.Paragraph(c, s.status, 3)
+		ui.Modal(c, &s.previewOpen, L("同步计划"), ui.ModalSpec{Width: 860, Height: 570, NoClose: busy}, func() {
+			ui.Paragraph(c, L(s.status), 3)
 			if busy {
-				ui.Text(c, "正在生成计划，请稍候...").Muted()
+				ui.Text(c, L("正在生成计划，请稍候...")).Muted()
 			}
 			if s.plan != nil && !busy {
-				ui.Text(c, fmt.Sprintf("共 %d 项 · %s → %s", len(s.plan.Entries), s.planSource.Name, s.planTarget.Name)).Bold()
+				ui.Text(c, L(fmt.Sprintf("共 %d 项 · %s → %s", len(s.plan.Entries), s.planSource.Name, s.planTarget.Name))).Bold()
 				if !s.validPlan(m) {
-					ui.Text(c, "配置已变化，请重新预览。").Color(c.Theme().Danger)
+					ui.Text(c, L("配置已变化，请重新预览。")).Color(c.Theme().Danger)
 				}
 				if s.plan.Config.Policy == syncer.Overwrite {
-					ui.Paragraph(c, "允许覆盖：确认执行后可能覆盖预览中列出的目标 Tag。", 2)
+					ui.Paragraph(c, L("允许覆盖：确认执行后可能覆盖预览中列出的目标 Tag。"), 2)
 				}
 				ui.Scroll(c.Key("sync-plan-scroll")).Grow(1).Gap(7).Children(func() {
 					for i, e := range s.plan.Entries {
 						ui.Column(c.Key(fmt.Sprintf("plan-%d", i))).FillWidth().Gap(3).Children(func() {
-							ui.Text(c, fmt.Sprintf("%s · %s:%s → %s:%s", actionLabel(e.Action), e.SourceRepo, e.SourceTag, e.TargetRepo, e.TargetTag)).Bold()
-							ui.Paragraph(c, "源 "+e.Digest+"\n目标 "+e.TargetDigest, 3)
+							ui.Text(c, fmt.Sprintf("%s · %s:%s → %s:%s", L(actionLabel(e.Action)), e.SourceRepo, e.SourceTag, e.TargetRepo, e.TargetTag)).Bold()
+							ui.Paragraph(c, L("源 ")+e.Digest+L("\n目标 ")+e.TargetDigest, 3)
 							ui.Divider(c)
 						})
 					}
@@ -277,11 +277,11 @@ func (s *syncPage) modal(c ui.C, m *model) {
 			}
 		}, func() {
 			if busy {
-				if ui.Button(c.Key("sync-preview-cancel"), "取消预览").Outline().Clicked() {
+				if ui.Button(c.Key("sync-preview-cancel"), L("取消预览")).Outline().Clicked() {
 					m.tasks.Cancel(s.taskID)
 				}
 			} else {
-				if ui.Button(c.Key("sync-preview-close"), "关闭").Outline().Clicked() {
+				if ui.Button(c.Key("sync-preview-close"), L("关闭")).Outline().Clicked() {
 					s.previewOpen = false
 				}
 				label := "确认执行"
@@ -291,22 +291,22 @@ func (s *syncPage) modal(c ui.C, m *model) {
 				if s.plan != nil && s.plan.Config.Policy == syncer.Overwrite {
 					label += "（允许覆盖）"
 				}
-				if ui.Button(c.Key("sync-preview-execute"), label).Disabled(!s.validPlan(m) || m.localBusy || m.browser.busy).Clicked() {
+				if ui.Button(c.Key("sync-preview-execute"), L(label)).Disabled(!s.validPlan(m) || m.localBusy || m.browser.busy).Clicked() {
 					s.run(m, true)
 				}
 			}
 		})
 	}
 	if s.resultOpen {
-		ui.Modal(c, &s.resultOpen, "同步结果", ui.ModalSpec{Width: 860, Height: 570}, func() {
-			ui.Paragraph(c, s.status, 3)
+		ui.Modal(c, &s.resultOpen, L("同步结果"), ui.ModalSpec{Width: 860, Height: 570}, func() {
+			ui.Paragraph(c, L(s.status), 3)
 			ui.Scroll(c).Grow(1).Gap(7).Children(func() {
 				for _, r := range s.results {
-					ui.Paragraph(c, fmt.Sprintf("%s · %s:%s %s", r.Status, r.Entry.TargetRepo, r.Entry.TargetTag, r.Message), 4)
+					ui.Paragraph(c, fmt.Sprintf("%s · %s:%s %s", r.Status, r.Entry.TargetRepo, r.Entry.TargetTag, L(r.Message)), 4)
 				}
 			})
 		}, func() {
-			if ui.Button(c.Key("sync-results-close"), "关闭").Clicked() {
+			if ui.Button(c.Key("sync-results-close"), L("关闭")).Clicked() {
 				s.resultOpen = false
 			}
 		})

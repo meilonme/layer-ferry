@@ -27,6 +27,10 @@ func (d *nativeDialogs) after(schedule func(func()), action func()) {
 	})
 }
 func (d *nativeDialogs) chooseSave(c ui.C, opts app.SaveFileOptions, path, status *string) {
+	opts.Title = L(opts.Title)
+	for i := range opts.Filters {
+		opts.Filters[i].Name = L(opts.Filters[i].Name)
+	}
 	d.after(c.After, func() {
 		picker := d.save
 		if picker == nil {
@@ -46,6 +50,10 @@ func (d *nativeDialogs) chooseSave(c ui.C, opts app.SaveFileOptions, path, statu
 	})
 }
 func (d *nativeDialogs) chooseFiles(c ui.C, opts app.OpenFileOptions, done func([]string), status *string) {
+	opts.Title = L(opts.Title)
+	for i := range opts.Filters {
+		opts.Filters[i].Name = L(opts.Filters[i].Name)
+	}
 	d.after(c.After, func() {
 		picker := d.open
 		if picker == nil {
@@ -65,6 +73,7 @@ func (d *nativeDialogs) chooseFiles(c ui.C, opts app.OpenFileOptions, done func(
 	})
 }
 func (d *nativeDialogs) chooseDirectory(c ui.C, opts app.OpenDirectoryOptions, path, status *string) {
+	opts.Title = L(opts.Title)
 	d.after(c.After, func() {
 		picker := d.directory
 		if picker == nil {

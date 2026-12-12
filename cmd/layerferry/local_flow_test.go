@@ -174,7 +174,7 @@ func TestLocalImageManagementFlow(t *testing.T) {
 		if err = os.MkdirAll(out, 0700); err != nil {
 			t.Fatal(err)
 		}
-		if err = sess.Screenshot(filepath.Join(out, "transfer.png")); err != nil {
+		if err = bilingualScreenshot(sess, m, filepath.Join(out, "transfer.png")); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -184,7 +184,7 @@ func TestLocalImageManagementFlow(t *testing.T) {
 		t.Fatal("export modal missing")
 	}
 	if out := brand.Env("PREVIEW_DIR"); out != "" {
-		if err = sess.Screenshot(filepath.Join(out, "export.png")); err != nil {
+		if err = bilingualScreenshot(sess, m, filepath.Join(out, "export.png")); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -225,7 +225,7 @@ func TestLocalImageManagementFlow(t *testing.T) {
 	// Destination is an isolated registry; preserve source repository and tag.
 	dst := httptest.NewServer(testregistry.New())
 	defer dst.Close()
-	if err = db.AddConfig(database.Registry{Name: "目标测试仓库", Address: dst.URL, Provider: registry.ProviderV2}); err != nil {
+	if err = db.AddConfig(database.Registry{Name: "Destination registry", Address: dst.URL, Provider: registry.ProviderV2}); err != nil {
 		t.Fatal(err)
 	}
 	m.refresh()
@@ -238,7 +238,7 @@ func TestLocalImageManagementFlow(t *testing.T) {
 	m.transfer.target = m.registries[0]
 	frame()
 	if out := brand.Env("PREVIEW_DIR"); out != "" {
-		if err = sess.Screenshot(filepath.Join(out, "upload.png")); err != nil {
+		if err = bilingualScreenshot(sess, m, filepath.Join(out, "upload.png")); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -303,7 +303,7 @@ func TestLocalImageManagementFlow(t *testing.T) {
 		if err = os.MkdirAll(out, 0700); err != nil {
 			t.Fatal(err)
 		}
-		if err = sess.Screenshot(filepath.Join(out, "local-gc.png")); err != nil {
+		if err = bilingualScreenshot(sess, m, filepath.Join(out, "local-gc.png")); err != nil {
 			t.Fatal(err)
 		}
 	}

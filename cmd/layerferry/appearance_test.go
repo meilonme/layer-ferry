@@ -33,7 +33,7 @@ func TestAppearancePreview(t *testing.T) {
 	defer images.Close()
 	for _, r := range []database.Registry{
 		{Name: "Docker Hub", Address: "https://registry-1.docker.io", Provider: registry.ProviderHub, Namespace: "library"},
-		{Name: "内网 Nexus", Address: "https://nexus.example.invalid:5000", Provider: registry.ProviderNexus, Namespace: "docker-hosted"},
+		{Name: "Nexus (private)", Address: "https://nexus.example.invalid:5000", Provider: registry.ProviderNexus, Namespace: "docker-hosted"},
 		{Name: "Harbor", Address: "https://harbor.example.invalid", Provider: registry.ProviderHarbor},
 	} {
 		if err = db.AddConfig(r); err != nil {
@@ -55,7 +55,7 @@ func TestAppearancePreview(t *testing.T) {
 	if err = os.MkdirAll(out, 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err = sess.Screenshot(filepath.Join(out, "registry.png")); err != nil {
+	if err = bilingualScreenshot(sess, m, filepath.Join(out, "registry.png")); err != nil {
 		t.Fatal(err)
 	}
 	if err = sess.ClickLabel("添加仓库"); err != nil {
@@ -64,7 +64,7 @@ func TestAppearancePreview(t *testing.T) {
 	if !m.editor.open {
 		t.Fatal("modal missing")
 	}
-	m.editor.config = database.Registry{Name: "公网仓库", Address: "https://registry-1.docker.io", Provider: registry.ProviderHub, Namespace: "library"}
+	m.editor.config = database.Registry{Name: "Public registry", Address: "https://registry-1.docker.io", Provider: registry.ProviderHub, Namespace: "library"}
 	m.editor.auth = authToken
 	m.editor.user = "example-user"
 	m.editor.password.SetText("synthetic-token")
@@ -78,7 +78,7 @@ func TestAppearancePreview(t *testing.T) {
 	if err = sess.Expect("text", "身份认证"); err != nil {
 		t.Fatal(err)
 	}
-	if err = sess.Screenshot(filepath.Join(out, "registry-editor.png")); err != nil {
+	if err = bilingualScreenshot(sess, m, filepath.Join(out, "registry-editor.png")); err != nil {
 		t.Fatal(err)
 	}
 	if err = m.setAppearance(themeLight); err != nil {
@@ -90,7 +90,7 @@ func TestAppearancePreview(t *testing.T) {
 	if err = sess.Advance(350 * time.Millisecond); err != nil {
 		t.Fatal(err)
 	}
-	if err = sess.Screenshot(filepath.Join(out, "registry-editor-light.png")); err != nil {
+	if err = bilingualScreenshot(sess, m, filepath.Join(out, "registry-editor-light.png")); err != nil {
 		t.Fatal(err)
 	}
 	m.editor.open = false
@@ -100,14 +100,14 @@ func TestAppearancePreview(t *testing.T) {
 	if err = sess.Advance(350 * time.Millisecond); err != nil {
 		t.Fatal(err)
 	}
-	if err = sess.Screenshot(filepath.Join(out, "registry-light.png")); err != nil {
+	if err = bilingualScreenshot(sess, m, filepath.Join(out, "registry-light.png")); err != nil {
 		t.Fatal(err)
 	}
 	m.page = "设置"
 	if err = sess.Frame(); err != nil {
 		t.Fatal(err)
 	}
-	if err = sess.Screenshot(filepath.Join(out, "settings-light.png")); err != nil {
+	if err = bilingualScreenshot(sess, m, filepath.Join(out, "settings-light.png")); err != nil {
 		t.Fatal(err)
 	}
 }

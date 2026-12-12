@@ -129,7 +129,7 @@ func TestSyncPreviewConfirmation(t *testing.T) {
 		if err = os.MkdirAll(out, 0700); err != nil {
 			t.Fatal(err)
 		}
-		if err = sess.Screenshot(filepath.Join(out, "sync-plan.png")); err != nil {
+		if err = bilingualScreenshot(sess, m, filepath.Join(out, "sync-plan.png")); err != nil {
 			t.Fatal(err)
 		}
 	}

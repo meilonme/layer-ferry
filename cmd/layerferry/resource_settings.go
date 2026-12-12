@@ -85,7 +85,7 @@ func (m *model) resourceView(c ui.C) {
 		e.load(defaultResourceSettings())
 	}
 	ui.Column(c).FillWidth().Pad(12).Gap(6).Background(c.Theme().Card).Border(1, c.Theme().Border).Radius(8).Children(func() {
-		ui.Text(c, "容量与网络保护").Bold().FontSize(16)
+		ui.Text(c, L("容量与网络保护")).Bold().FontSize(16)
 		ui.Row(c).Gap(10).Children(func() {
 			ui.Column(c).Grow(1).Children(func() { field(c, "镜像存储上限 (GiB)", &e.storage, "100", false) })
 			ui.Column(c).Grow(1).Children(func() { field(c, "单次拉取上限 (GiB)", &e.pull, "20", false) })
@@ -95,7 +95,7 @@ func (m *model) resourceView(c ui.C) {
 			ui.Column(c).Grow(1).Children(func() { field(c, "读取空闲超时 (秒)", &e.idle, "60", false) })
 		})
 		ui.Row(c).Gap(8).Children(func() {
-			if ui.Button(c, "保存保护设置").Clicked() {
+			if ui.Button(c, L("保存保护设置")).Clicked() {
 				r, err := e.parse()
 				if err == nil {
 					var b []byte
@@ -110,11 +110,11 @@ func (m *model) resourceView(c ui.C) {
 					e.status = "保存成功，下次启动生效；不会自动清理已有镜像。"
 				}
 			}
-			if ui.Button(c, "恢复保护默认值").Outline().Clicked() {
+			if ui.Button(c, L("恢复保护默认值")).Outline().Clicked() {
 				e.load(defaultResourceSettings())
 				e.status = "已恢复输入框默认值，请保存。"
 			}
-			if ui.Button(c, "查看磁盘用量").Outline().Disabled(m.localBusy || m.browser.busy || m.images == nil || m.tasks.ActiveCount() > 0).Clicked() {
+			if ui.Button(c, L("查看磁盘用量")).Outline().Disabled(m.localBusy || m.browser.busy || m.images == nil || m.tasks.ActiveCount() > 0).Clicked() {
 				u, err := m.images.Usage()
 				if err != nil {
 					e.usage = err.Error()
@@ -125,14 +125,14 @@ func (m *model) resourceView(c ui.C) {
 		})
 		if m.images != nil {
 			l := m.images.Limits()
-			ui.Text(c, fmt.Sprintf("当前生效：存储 %d GiB · 单次拉取 %d GiB · 保留 %d GiB", l.MaxStorageBytes/store.GiB, l.MaxPullBytes/store.GiB, l.MinFreeBytes/store.GiB)).Muted()
+			ui.Text(c, L(fmt.Sprintf("当前生效：存储 %d GiB · 单次拉取 %d GiB · 保留 %d GiB", l.MaxStorageBytes/store.GiB, l.MaxPullBytes/store.GiB, l.MinFreeBytes/store.GiB))).Muted()
 		}
 		if e.usage != "" {
-			ui.Paragraph(c, e.usage, 2)
+			ui.Paragraph(c, L(e.usage), 2)
 		}
 		if e.status != "" {
-			ui.Paragraph(c, e.status, 3)
+			ui.Paragraph(c, L(e.status), 3)
 		}
-		ui.Paragraph(c, "超限将拒绝新数据写入，不自动删除已有镜像；已存在的完整 Blob 可复用。修改需重启。", 2)
+		ui.Paragraph(c, L("超限将拒绝新数据写入，不自动删除已有镜像；已存在的完整 Blob 可复用。修改需重启。"), 2)
 	})
 }

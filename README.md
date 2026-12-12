@@ -6,7 +6,7 @@ English | [简体中文](README.zh-CN.md)
 
 LayerFerry is a standalone Windows desktop manager for Docker and OCI container images. Browse registries, download images, exchange offline archives, and synchronize registries without installing Docker Engine or running a Docker daemon.
 
-![LayerFerry registry manager in dark mode](docs/screenshots/registry.png)
+![LayerFerry registry manager in dark mode](docs/screenshots/en/registry.png)
 
 **Windows AMD64 · Portable · Native Go + Viva GUI · Beta**
 
@@ -22,7 +22,7 @@ LayerFerry is a standalone Windows desktop manager for Docker and OCI container 
 | Batch transfer | Import Docker/OCI archives, export each selected image as its own `.tar` or `.tar.gz`, and upload multiple images while retaining their repository names and tags |
 | Registry synchronization | Direct streaming or local staging, reusable templates, paired namespace mappings, digest-pinned plans and explicit conflict policies |
 | Reliability | Bounded task queue, cancellation, safe retries, resumable blob downloads, storage quotas and network idle timeouts |
-| Desktop experience | Native file dialogs, dark/light/system themes, portable executable and persistent settings |
+| Desktop experience | English/Simplified Chinese UI, native file dialogs, dark/light/system themes, portable executable and persistent settings |
 
 ## Getting started
 
@@ -36,9 +36,9 @@ The project is currently in beta. Back up existing data and test with a non-prod
 
 ### Browse and pull images
 
-Open **Remote registries (远程仓库)**, add a registry and choose its provider and authentication settings. For Docker Hub, use `https://registry-1.docker.io` and the Docker Hub provider. Its public namespace can be set to `library`.
+Open **Registries**, add a registry and choose its provider and authentication settings. For Docker Hub, use `https://registry-1.docker.io` and the Docker Hub provider. Its public namespace can be set to `library`.
 
-Open **Remote images (远程镜像)** and search using `[registry/]repository[:tag]`:
+Open **Remote images** and search using `[registry/]repository[:tag]`:
 
 ```text
 nginx:latest
@@ -51,7 +51,7 @@ A registry address selects a matching configured registry. Repository and tag fi
 
 ### Transfer images
 
-In **Image transfer (镜像传输)**, select one or more local images. Import starts after files are selected. Export creates one archive per selected reference, and upload preserves source repository names and tags at the chosen destination.
+In **Image transfer**, select one or more local images. Import starts after files are selected. Export creates one archive per selected reference, and upload preserves source repository names and tags at the chosen destination.
 
 | Archive format | Use case |
 | --- | --- |
@@ -84,31 +84,35 @@ Save configurations as reusable templates, including a persistent temporary temp
 
 ## Screenshots
 
-Captured from the actual Viva GUI using isolated test registries and synthetic image data. The application UI is currently Chinese; the documentation is available in English and Chinese.
+Captured from the actual Viva GUI using isolated test registries and synthetic image data. The GUI supports English (default) and Simplified Chinese. Switch instantly in Settings → Language; the choice is saved across restarts. All screenshots on this page show the English interface.
 
 ### Remote image discovery
 
-![Remote image search, tags and multi-platform manifest details](docs/screenshots/remote-images.png)
+![Remote image search, tags and multi-platform manifest details](docs/screenshots/en/remote-images.png)
 
 ### Batch image transfer
 
-![Multi-selection image transfer page](docs/screenshots/transfer.png)
+![Multi-selection image transfer page](docs/screenshots/en/transfer.png)
 
 | Export archives | Upload images |
 | --- | --- |
-| ![Batch export dialog](docs/screenshots/export.png) | ![Batch upload dialog](docs/screenshots/upload.png) |
+| ![Batch export dialog](docs/screenshots/en/export.png) | ![Batch upload dialog](docs/screenshots/en/upload.png) |
 
 ### Registry synchronization
 
-![Synchronization templates and paired prefix mappings](docs/screenshots/sync.png)
+![Synchronization templates and paired prefix mappings](docs/screenshots/en/sync.png)
 
-![Digest-pinned synchronization plan preview](docs/screenshots/sync-plan.png)
+![Digest-pinned synchronization plan preview](docs/screenshots/en/sync-plan.png)
 
 ### Local storage and appearance
 
 | Garbage collection | Light theme |
 | --- | --- |
-| ![Local image garbage collection confirmation](docs/screenshots/local-gc.png) | ![Registry management in light mode](docs/screenshots/registry-light.png) |
+| ![Local image garbage collection confirmation](docs/screenshots/en/local-gc.png) | ![Registry management in light mode](docs/screenshots/en/registry-light.png) |
+
+### Language and settings
+
+![English language and storage settings](docs/screenshots/en/settings-light.png)
 
 ## Storage and security
 
@@ -141,7 +145,7 @@ The build creates `build/LayerFerry.exe` and `build/LayerFerry.ico`.
 To build a versioned portable ZIP with a SHA-256 checksum:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts/release.ps1 -Version 0.9.0-beta.18
+powershell -ExecutionPolicy Bypass -File scripts/release.ps1 -Version 0.9.0-beta.19
 ```
 
 Run regression tests and vulnerability checks:

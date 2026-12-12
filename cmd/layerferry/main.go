@@ -47,6 +47,8 @@ type model struct {
 	themePalette                                              *ui.Theme
 	themeStatus                                               string
 	dialogs                                                   nativeDialogs
+	language                                                  languageMode
+	languageStatus                                            string
 }
 
 func (m *model) refresh() {
@@ -57,14 +59,18 @@ func (m *model) refresh() {
 	}
 }
 func (m *model) view(c ui.C) {
+	renderLanguage = m.language
+	if !renderLanguage.valid() {
+		renderLanguage = languageChinese
+	}
 	ui.Column(c).Fill().Gap(0).Children(func() {
 		ui.Row(c).Grow(1).Gap(0).Children(func() {
 			m.sidebar(c)
 			ui.Column(c).Width(1).FillHeight().Background(c.Theme().Border)
 			ui.Column(c).Grow(1).FillHeight().Pad(24).Gap(12).Children(func() {
 				ui.Column(c).Gap(5).Children(func() {
-					ui.Text(c, m.page).FontSize(26).Bold()
-					ui.Text(c, pageDescription(m.page)).Muted().FontSize(13)
+					ui.Text(c, L(m.page)).FontSize(26).Bold()
+					ui.Text(c, L(pageDescription(m.page))).Muted().FontSize(13)
 				})
 				ui.Divider(c)
 				switch m.page {
@@ -91,12 +97,12 @@ func (m *model) view(c ui.C) {
 			if m.localBusy || m.browser.busy || m.editor.busy || m.tasks.ActiveCount() > 0 {
 				status = "正在处理任务"
 			}
-			ui.Text(c, status).Muted().FontSize(12)
+			ui.Text(c, L(status)).Muted().FontSize(12)
 			if m.tasks.ActiveCount() > 0 {
-				ui.Text(c, fmt.Sprintf("活动任务 %d", m.tasks.ActiveCount())).Muted().FontSize(12)
+				ui.Text(c, L(fmt.Sprintf("活动任务 %d", m.tasks.ActiveCount()))).Muted().FontSize(12)
 			}
 			ui.Spacer(c)
-			ui.Text(c, fmt.Sprintf("远程仓库 %d  ·  本地镜像 %d", len(m.registries), len(m.localItems))).Muted().FontSize(12)
+			ui.Text(c, L(fmt.Sprintf("远程仓库 %d  ·  本地镜像 %d", len(m.registries), len(m.localItems)))).Muted().FontSize(12)
 		})
 	})
 	m.registryModal(c)
@@ -106,10 +112,11 @@ func (m *model) view(c ui.C) {
 }
 func startupError(err error) {
 	log.Print(err)
-	app.ShowFatalError(brand.Name+" 启动失败", err.Error())
+	app.ShowFatalError(brand.Name+L(" 启动失败"), L(err.Error()))
 	os.Exit(1)
 }
 func main() {
+	renderLanguage = languageEnglish
 	exe, err := os.Executable()
 	if err != nil {
 		startupError(err)
@@ -146,6 +153,11 @@ func main() {
 		startupError(err)
 	}
 	defer s.Close()
+	lang, langErr := loadLanguage(s)
+	if langErr != nil {
+		lang = languageEnglish
+	}
+	renderLanguage = lang
 	imageDir, err := s.Setting("image_dir")
 	if err != nil {
 		startupError(err)
@@ -173,6 +185,7 @@ func main() {
 	appLog.Logger.Info("app_start", "version", version)
 	var inv app.Invalidator
 	m := &model{page: "远程仓库", name: "Docker Hub", address: "https://registry-1.docker.io", provider: registry.ProviderHub, namespace: "library", status: "就绪", store: s, invalidator: &inv}
+	m.language = lang
 	m.images = images
 	m.resourceEditor.load(resources)
 	m.dataDir, m.imageDir, m.imageDirInput, m.appLog = dir, imageDir, imageDir, appLog

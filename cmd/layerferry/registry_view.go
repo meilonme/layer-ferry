@@ -54,8 +54,8 @@ func authLabel(a string) string {
 }
 func field(c ui.C, label string, value *string, placeholder string, disabled bool) {
 	ui.Column(c).FillWidth().Gap(4).Children(func() {
-		ui.Label(c, label)
-		ui.TextField(c, value, label, placeholder).FillWidth().ReadOnly(disabled)
+		ui.Label(c, L(label))
+		ui.TextField(c, value, L(label), L(placeholder)).FillWidth().ReadOnly(disabled)
 	})
 }
 func (m *model) openRegistry(r database.Registry) {
@@ -259,13 +259,13 @@ func (m *model) browseRegistry(r database.Registry) {
 func (m *model) registryView(c ui.C) {
 	busy := m.editor.busy || m.localBusy || m.browser.busy || m.tasks.ActiveCount() > 0
 	ui.Row(c).Gap(8).Children(func() {
-		ui.Text(c, fmt.Sprintf("已挂载仓库 · %d", len(m.registries))).Muted()
+		ui.Text(c, L(fmt.Sprintf("已挂载仓库 · %d", len(m.registries)))).Muted()
 		ui.Spacer(c)
-		if ui.Button(c, "添加仓库").Icon(plusIcon).Disabled(busy).Clicked() {
+		if ui.Button(c, L("添加仓库")).Icon(plusIcon).Disabled(busy).Clicked() {
 			m.openRegistry(database.Registry{})
 		}
 	})
-	ui.TextField(c, &m.registryFilter, "搜索仓库", "按名称或地址搜索").Icon(searchIcon).FillWidth()
+	ui.TextField(c, &m.registryFilter, L("搜索仓库"), L("按名称或地址搜索")).Icon(searchIcon).FillWidth()
 	ui.Scroll(c).Grow(1).Gap(10).Children(func() {
 		count := 0
 		for _, r := range m.registries {
@@ -277,19 +277,19 @@ func (m *model) registryView(c ui.C) {
 				ui.Row(c).Items(ui.Center).Gap(12).Children(func() {
 					ui.Column(c).Size(42, 42).Radius(8).Background(c.Theme().Accent).Center().Children(func() { ui.Icon(c, navIcons["远程仓库"]).Size(23, 23).Color(c.Theme().Foreground) })
 					ui.Column(c).Grow(1).Gap(3).Children(func() { ui.Text(c, r.Name).Bold().FontSize(17); ui.Text(c, r.Address).Muted().FontSize(13) })
-					ui.Badge(c, providerLabel(r.Provider))
+					ui.Badge(c, L(providerLabel(r.Provider)))
 				})
 				if r.Namespace != "" {
-					ui.Text(c, "命名空间 / 仓库："+r.Namespace).Muted().FontSize(12)
+					ui.Text(c, L("命名空间 / 仓库："+r.Namespace)).Muted().FontSize(12)
 				}
 				ui.Row(c).Gap(8).Children(func() {
-					if ui.Button(c, fmt.Sprintf("浏览镜像 #%d", r.ID)).Disabled(m.browser.busy || m.localBusy).Clicked() {
+					if ui.Button(c, L(fmt.Sprintf("浏览镜像 #%d", r.ID))).Disabled(m.browser.busy || m.localBusy).Clicked() {
 						m.browseRegistry(r)
 					}
-					if ui.Button(c, fmt.Sprintf("编辑 #%d", r.ID)).Outline().Disabled(busy).Clicked() {
+					if ui.Button(c, L(fmt.Sprintf("编辑 #%d", r.ID))).Outline().Disabled(busy).Clicked() {
 						m.openRegistry(r)
 					}
-					if ui.Button(c, fmt.Sprintf("移除 #%d", r.ID)).DestructiveOutline().Disabled(busy || m.localBusy || m.browser.busy).Clicked() {
+					if ui.Button(c, L(fmt.Sprintf("移除 #%d", r.ID))).DestructiveOutline().Disabled(busy || m.localBusy || m.browser.busy).Clicked() {
 						m.removeRegistry = r
 						m.removeOpen = true
 					}
@@ -298,12 +298,12 @@ func (m *model) registryView(c ui.C) {
 		}
 		if count == 0 {
 			ui.Column(c).Pad(24).Gap(8).Children(func() {
-				ui.Text(c, "没有匹配的仓库").Bold()
-				ui.Text(c, "点击添加仓库，配置 Registry V2 或 Docker Hub。").Muted()
+				ui.Text(c, L("没有匹配的仓库")).Bold()
+				ui.Text(c, L("点击添加仓库，配置 Registry V2 或 Docker Hub。")).Muted()
 			})
 		}
 	})
-	ui.Text(c, m.status).Muted()
+	ui.Text(c, L(m.status)).Muted()
 }
 func (m *model) registryModal(c ui.C) {
 	e := &m.editor
@@ -312,14 +312,14 @@ func (m *model) registryModal(c ui.C) {
 		if e.config.ID != 0 {
 			title = "编辑远程仓库"
 		}
-		dismissed := ui.Modal(c, &e.open, title, ui.ModalSpec{Width: 640, Height: 660, NoClose: e.busy}, func() {
+		dismissed := ui.Modal(c, &e.open, L(title), ui.ModalSpec{Width: 640, Height: 660, NoClose: e.busy}, func() {
 			ui.Scroll(c).Fill().Gap(7).Children(func() {
-				ui.Text(c, "基本信息").Bold()
+				ui.Text(c, L("基本信息")).Bold()
 				old := e.config.Provider
 				ui.Row(c).Gap(12).Children(func() {
 					ui.Column(c).Grow(1).Gap(4).Children(func() { field(c, "仓库名称", &e.config.Name, "例如：公网仓库", e.busy) })
 					ui.Column(c).Grow(1).Gap(4).Children(func() {
-						ui.Label(c, "仓库类型")
+						ui.Label(c, L("仓库类型"))
 						ui.Select(c, &e.config.Provider, []string{registry.ProviderV2, registry.ProviderHub, registry.ProviderHarbor, registry.ProviderNexus}, providerLabel).FillWidth().Disabled(e.busy)
 					})
 				})
@@ -342,15 +342,15 @@ func (m *model) registryModal(c ui.C) {
 					field(c, "Nexus Docker 仓库名称", &e.config.Namespace, "docker-hosted", e.busy)
 				}
 				ui.Divider(c)
-				ui.Text(c, "身份认证").Bold()
-				ui.Label(c, "鉴权方式")
+				ui.Text(c, L("身份认证")).Bold()
+				ui.Label(c, L("鉴权方式"))
 				choices := []string{authAnonymous, authBasic, authToken}
 				if e.saved || e.auth == authKeep {
 					choices = append([]string{authKeep}, choices...)
 				}
-				ui.Select(c, &e.auth, choices, authLabel).FillWidth().Disabled(e.busy)
+				ui.Select(c, &e.auth, choices, localizedLabel(authLabel)).FillWidth().Disabled(e.busy)
 				if e.auth == authKeep {
-					ui.Text(c, "使用 Windows Credential Manager 中的现有凭据。").Muted()
+					ui.Text(c, L("使用 Windows Credential Manager 中的现有凭据。")).Muted()
 				}
 				if e.auth == authBasic || e.auth == authToken {
 					label := "密码"
@@ -360,13 +360,13 @@ func (m *model) registryModal(c ui.C) {
 					ui.Row(c).Gap(12).Children(func() {
 						ui.Column(c).Grow(1).Gap(4).Children(func() { field(c, "用户名", &e.user, "仓库用户名", e.busy) })
 						ui.Column(c).Grow(1).Gap(4).Children(func() {
-							ui.Label(c, label)
-							ui.TextField(c, &e.password, label, "输入凭据").FillWidth().ReadOnly(e.busy)
+							ui.Label(c, L(label))
+							ui.TextField(c, &e.password, L(label), L("输入凭据")).FillWidth().ReadOnly(e.busy)
 						})
 					})
-					ui.Text(c, "凭据仅保存至 Windows Credential Manager，不写入 SQLite。").Muted().FontSize(12)
+					ui.Text(c, L("凭据仅保存至 Windows Credential Manager，不写入 SQLite。")).Muted().FontSize(12)
 				} else if e.auth == authAnonymous {
-					ui.Text(c, "保存匿名配置时将删除该地址原有的凭据。").Muted()
+					ui.Text(c, L("保存匿名配置时将删除该地址原有的凭据。")).Muted()
 				}
 				ui.Divider(c)
 				label := "展开高级设置"
@@ -375,7 +375,7 @@ func (m *model) registryModal(c ui.C) {
 				}
 				ui.Row(c).Gap(12).Items(ui.End).Children(func() {
 					ui.Column(c).Grow(1).Gap(3).Children(func() { field(c, "测试镜像名称（鉴权测试必填）", &e.testRepo, "library/nginx", e.busy) })
-					if ui.Button(c, label).Outline().Disabled(e.busy).Clicked() {
+					if ui.Button(c, L(label)).Outline().Disabled(e.busy).Clicked() {
 						e.advanced = !e.advanced
 					}
 				})
@@ -384,25 +384,25 @@ func (m *model) registryModal(c ui.C) {
 						field(c, "管理 API 地址（可选）", &e.config.APIAddress, "https://nexus.example.com:8081", e.busy)
 					}
 					field(c, "可信认证服务（可选，逗号分隔 HTTPS origin）", &e.config.TrustedOrigins, "https://auth.example.com:8443", e.busy)
-					ui.Paragraph(c, "仅填写确认可信的认证服务器；允许向这些地址发送本仓库凭据。不要填写不可信地址。", 2)
+					ui.Paragraph(c, L("仅填写确认可信的认证服务器；允许向这些地址发送本仓库凭据。不要填写不可信地址。"), 2)
 					field(c, "CA PEM 证书路径（可选）", &e.config.CAFile, "", e.busy)
-					if ui.Button(c, "选择 CA 文件").Outline().Disabled(e.busy || m.dialogs.pending).Clicked() {
+					if ui.Button(c, L("选择 CA 文件")).Outline().Disabled(e.busy || m.dialogs.pending).Clicked() {
 						m.dialogs.chooseFiles(c, app.OpenFileOptions{Title: "选择 CA 证书", Filters: []app.FileFilter{{Name: "PEM 证书", Pattern: "*.pem;*.crt;*.cer"}}}, func(paths []string) { e.config.CAFile = paths[0] }, &e.status)
 					}
 				}
 				if e.status != "" {
-					ui.Paragraph(c, e.status, 5)
+					ui.Paragraph(c, L(e.status), 5)
 				}
 			})
 		}, func() {
-			if ui.Button(c, "取消").Outline().Disabled(e.busy).Clicked() {
+			if ui.Button(c, L("取消")).Outline().Disabled(e.busy).Clicked() {
 				e.open = false
 				e.password.SetText("")
 			}
-			if ui.Button(c, "测试连接及鉴权").Secondary().Disabled(e.busy).Clicked() {
+			if ui.Button(c, L("测试连接及鉴权")).Secondary().Disabled(e.busy).Clicked() {
 				m.testRegistry()
 			}
-			if ui.Button(c, "保存仓库").Disabled(e.busy).Clicked() {
+			if ui.Button(c, L("保存仓库")).Disabled(e.busy).Clicked() {
 				m.saveRegistry()
 			}
 		})
@@ -410,13 +410,13 @@ func (m *model) registryModal(c ui.C) {
 			e.password.SetText("")
 		}
 	}
-	ui.Modal(c, &m.removeOpen, "确认移除仓库", ui.ModalSpec{Width: 480}, func() {
-		ui.Paragraph(c, "移除 "+m.removeRegistry.Name+" 的本地挂载配置？不会删除远程镜像或已保存的系统凭据。", 4)
+	ui.Modal(c, &m.removeOpen, L("确认移除仓库"), ui.ModalSpec{Width: 480}, func() {
+		ui.Paragraph(c, L("移除 "+m.removeRegistry.Name+" 的本地挂载配置？不会删除远程镜像或已保存的系统凭据。"), 4)
 	}, func() {
-		if ui.Button(c, "取消移除").Outline().Clicked() {
+		if ui.Button(c, L("取消移除")).Outline().Clicked() {
 			m.removeOpen = false
 		}
-		if ui.Button(c, "确认移除").Destructive().Clicked() {
+		if ui.Button(c, L("确认移除")).Destructive().Clicked() {
 			if err := m.store.Remove(m.removeRegistry.ID); err != nil {
 				m.status = err.Error()
 			} else {

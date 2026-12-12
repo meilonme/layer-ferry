@@ -81,18 +81,18 @@ func (m *model) sidebar(c ui.C) {
 			ui.Column(c).Size(38, 38).Radius(10).Background(gfx.RGB(30, 75, 105)).Center().Children(func() { ui.Icon(c, brandIcon).Size(25, 25).Color(gfx.RGB(112, 210, 243)) })
 			ui.Column(c).Gap(2).Children(func() {
 				ui.Text(c, brand.Name).FontSize(20).Bold()
-				ui.Text(c, "镜像管理工具").FontSize(11).Muted()
+				ui.Text(c, L("镜像管理工具")).FontSize(11).Muted()
 			})
 		})
-		ui.Text(c, "镜像管理").FontSize(11).Muted().PadX(10).PadTop(12).PadBottom(4)
+		ui.Text(c, L("镜像管理")).FontSize(11).Muted().PadX(10).PadTop(12).PadBottom(4)
 		for i, name := range []string{"远程仓库", "远程镜像", "本地镜像", "镜像传输", "镜像同步", "任务中心", "设置"} {
 			if i == 5 {
 				ui.Spacer(c)
 				ui.Divider(c)
-				ui.Text(c, "系统管理").FontSize(11).Muted().PadX(10).PadTop(8).PadBottom(4)
+				ui.Text(c, L("系统管理")).FontSize(11).Muted().PadX(10).PadTop(8).PadBottom(4)
 			}
 			active := m.page == name
-			b := ui.ButtonBase(c.Key(name), name).FillWidth().Height(42).Radius(7).PadX(12).
+			b := ui.ButtonBase(c.Key(name), L(name)).FillWidth().Height(42).Radius(7).PadX(12).
 				Hover(ui.Look{}.Background(theme.Hover)).Pressed(ui.Look{}.Background(theme.Accent)).Focus(ui.Look{}.Ring(1, theme.Ring))
 			if active {
 				b.Background(theme.Accent)
@@ -100,13 +100,13 @@ func (m *model) sidebar(c ui.C) {
 			b.Children(func() {
 				ui.Row(c).Fill().Items(ui.Center).Gap(12).Children(func() {
 					ui.Icon(c, navIcons[name]).Size(20, 20).Color(theme.Foreground)
-					ui.Text(c, name).FontSize(15).Color(theme.Foreground)
+					ui.Text(c, L(name)).FontSize(15).Color(theme.Foreground)
 				})
 			})
 			if b.Clicked() {
 				m.page = name
 			}
 		}
-		ui.Text(c, "v"+version).FontSize(11).Muted().PadX(10).PadTop(8)
+		ui.Text(c, L("v"+version)).FontSize(11).Muted().PadX(10).PadTop(8)
 	})
 }

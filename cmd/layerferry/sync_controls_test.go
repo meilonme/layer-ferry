@@ -239,7 +239,7 @@ func TestSyncControls(t *testing.T) {
 		if err = sess.Advance(350 * time.Millisecond); err != nil {
 			t.Fatal(err)
 		}
-		if err = sess.Screenshot(filepath.Join(out, "sync.png")); err != nil {
+		if err = bilingualScreenshot(sess, m, filepath.Join(out, "sync.png")); err != nil {
 			t.Fatal(err)
 		}
 	}

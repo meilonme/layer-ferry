@@ -6,7 +6,7 @@
 
 LayerFerry 是一款独立的 Windows Docker / OCI 容器镜像管理工具，无需安装 Docker Engine 或运行 Docker Daemon，即可浏览仓库、拉取镜像、离线导入导出以及跨仓库同步。
 
-![LayerFerry 深色主题仓库管理界面](docs/screenshots/registry.png)
+![LayerFerry 深色主题仓库管理界面](docs/screenshots/zh-CN/registry.png)
 
 **Windows AMD64 · 绿色便携 · Go + Viva 原生 GUI · Beta**
 
@@ -22,7 +22,7 @@ LayerFerry 是一款独立的 Windows Docker / OCI 容器镜像管理工具，�
 | 批量传输 | Docker/OCI 归档导入、逐镜像独立导出 `.tar` 或 `.tar.gz`、保留源名称和 Tag 的批量上传 |
 | 仓库同步 | 流式直传或本地中转、同步模板、配对前缀映射、固定 Digest 的预览计划及冲突策略 |
 | 稳定性 | 有界任务队列、取消、安全重试、Blob 断点续传、磁盘配额与网络空闲超时 |
-| 桌面体验 | 原生文件选择窗口、深色/浅色/跟随系统主题、便携 EXE、持久化设置 |
+| 桌面体验 | 中英文界面、原生文件选择窗口、深色/浅色/跟随系统主题、便携 EXE、持久化设置 |
 
 ## 快速开始
 
@@ -84,31 +84,35 @@ library/nginx:1.28 => mirror/nginx:stable
 
 ## 界面截图
 
-以下截图来自 Viva GUI 实际渲染，使用隔离测试仓库及模拟镜像数据，不包含真实仓库凭据。当前软件界面为中文，README 提供中英文两个版本。
+以下截图来自 Viva GUI 实际渲染，使用隔离测试仓库及模拟镜像数据，不包含真实仓库凭据。软件界面支持 English（默认）和简体中文，可在 Settings → Language（设置 → 界面语言）即时切换，重启后保留选择。本页所有截图均使用简体中文界面。
 
 ### 远程镜像查询
 
-![远程镜像搜索、Tag 及多架构详情](docs/screenshots/remote-images.png)
+![远程镜像搜索、Tag 及多架构详情](docs/screenshots/zh-CN/remote-images.png)
 
 ### 批量镜像传输
 
-![多选镜像传输页面](docs/screenshots/transfer.png)
+![多选镜像传输页面](docs/screenshots/zh-CN/transfer.png)
 
 | 导出归档 | 上传镜像 |
 | --- | --- |
-| ![批量导出弹窗](docs/screenshots/export.png) | ![批量上传弹窗](docs/screenshots/upload.png) |
+| ![批量导出弹窗](docs/screenshots/zh-CN/export.png) | ![批量上传弹窗](docs/screenshots/zh-CN/upload.png) |
 
 ### 跨仓库同步
 
-![同步模板和配对前缀映射](docs/screenshots/sync.png)
+![同步模板和配对前缀映射](docs/screenshots/zh-CN/sync.png)
 
-![固定 Digest 的同步计划预览](docs/screenshots/sync-plan.png)
+![固定 Digest 的同步计划预览](docs/screenshots/zh-CN/sync-plan.png)
 
 ### 本地存储及外观
 
 | 垃圾回收 | 浅色主题 |
 | --- | --- |
-| ![本地镜像垃圾回收确认窗口](docs/screenshots/local-gc.png) | ![浅色主题仓库管理](docs/screenshots/registry-light.png) |
+| ![本地镜像垃圾回收确认窗口](docs/screenshots/zh-CN/local-gc.png) | ![浅色主题仓库管理](docs/screenshots/zh-CN/registry-light.png) |
+
+### 语言与设置
+
+![简体中文语言及存储设置](docs/screenshots/zh-CN/settings-light.png)
 
 ## 存储与安全
 
@@ -141,7 +145,7 @@ powershell -ExecutionPolicy Bypass -File scripts/build.ps1
 生成带版本号及 SHA-256 校验值的便携 ZIP：
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts/release.ps1 -Version 0.9.0-beta.18
+powershell -ExecutionPolicy Bypass -File scripts/release.ps1 -Version 0.9.0-beta.19
 ```
 
 回归测试及依赖漏洞检查：

@@ -139,31 +139,31 @@ func (m *model) localModal(c ui.C) {
 	}
 	busy := m.localBusy
 	if d.kind == "gc" {
-		ui.Modal(c, &d.open, "垃圾回收", ui.ModalSpec{Width: 480, Height: 220, NoClose: busy}, func() {
-			ui.Paragraph(c, d.status, 3)
-			ui.Paragraph(c, "确认执行垃圾回收？仅清理无引用 Blob 和残留临时文件，不影响远程仓库。执行时重新检查引用。", 4)
+		ui.Modal(c, &d.open, L("垃圾回收"), ui.ModalSpec{Width: 480, Height: 220, NoClose: busy}, func() {
+			ui.Paragraph(c, L(d.status), 3)
+			ui.Paragraph(c, L("确认执行垃圾回收？仅清理无引用 Blob 和残留临时文件，不影响远程仓库。执行时重新检查引用。"), 4)
 		}, func() {
-			if ui.Button(c, "取消").Outline().Disabled(busy).Clicked() {
+			if ui.Button(c, L("取消")).Outline().Disabled(busy).Clicked() {
 				d.open = false
 			}
-			if ui.Button(c, "确认执行").Destructive().Disabled(busy || !d.ready).Clicked() {
+			if ui.Button(c, L("确认执行")).Destructive().Disabled(busy || !d.ready).Clicked() {
 				m.localRun("gc", "", "")
 			}
 		})
 	} else if d.kind == "tag" {
-		ui.Modal(c, &d.open, "添加Tag", ui.ModalSpec{Width: 560, Height: 380, NoClose: busy}, func() {
+		ui.Modal(c, &d.open, L("添加Tag"), ui.ModalSpec{Width: 560, Height: 380, NoClose: busy}, func() {
 			field(c, "地址 (base url)", &d.parts.Base, "registry.example.com:5000", busy)
 			field(c, "名称", &d.parts.Repo, "library/nginx", busy)
 			field(c, "Tag", &d.parts.Tag, "latest", busy)
-			ui.Text(c, "保留原镜像引用，仅创建新的本地引用。").Muted().FontSize(12)
+			ui.Text(c, L("保留原镜像引用，仅创建新的本地引用。")).Muted().FontSize(12)
 			if d.status != "" {
-				ui.Paragraph(c, d.status, 3)
+				ui.Paragraph(c, L(d.status), 3)
 			}
 		}, func() {
-			if ui.Button(c, "取消").Outline().Disabled(busy).Clicked() {
+			if ui.Button(c, L("取消")).Outline().Disabled(busy).Clicked() {
 				d.open = false
 			}
-			if ui.Button(c, "确认").Disabled(busy).Clicked() {
+			if ui.Button(c, L("确认")).Disabled(busy).Clicked() {
 				target, err := d.parts.reference()
 				if err != nil {
 					d.status = err.Error()
@@ -205,34 +205,34 @@ func (m *model) localView(c ui.C) {
 			m.localDetail = ""
 		}
 	}
-	ui.Text(c, fmt.Sprintf("已保存镜像：%d", len(m.localItems))).Bold()
+	ui.Text(c, L(fmt.Sprintf("已保存镜像：%d", len(m.localItems)))).Bold()
 	ui.Row(c).Gap(8).Children(func() {
-		if ui.Button(c, "导入 / 导出 / 上传").Clicked() {
+		if ui.Button(c, L("导入 / 导出 / 上传")).Clicked() {
 			m.page = "镜像传输"
 			if m.localSelected != "" {
 				m.transfer.refs = map[string]bool{m.localSelected: true}
 			}
 		}
-		if ui.Button(c, "刷新").Disabled(busy).Clicked() {
+		if ui.Button(c, L("刷新")).Disabled(busy).Clicked() {
 			m.localRun("refresh", "", "")
 		}
-		if ui.Button(c, "垃圾回收").Disabled(busy).Clicked() {
+		if ui.Button(c, L("垃圾回收")).Disabled(busy).Clicked() {
 			m.localDialog = localDialog{open: true, kind: "gc", status: "正在计算预计可回收空间..."}
 			m.localRun("preview", "", "")
 		}
-		if ui.Button(c, "添加Tag").Disabled(busy || m.localSelected == "").Clicked() {
+		if ui.Button(c, L("添加Tag")).Disabled(busy || m.localSelected == "").Clicked() {
 			m.openTagDialog()
 		}
 		ui.Spacer(c)
 		ids := m.activeTransferIDs()
-		if ui.Button(c, "取消传输").Outline().Tooltip("取消当前运行及排队中的镜像传输任务").Disabled(len(ids) == 0).Clicked() {
+		if ui.Button(c, L("取消传输")).Outline().Tooltip(L("取消当前运行及排队中的镜像传输任务")).Disabled(len(ids) == 0).Clicked() {
 			for _, id := range ids {
 				m.tasks.Cancel(id)
 			}
 		}
 	})
 	if m.localStatus != "" {
-		ui.Paragraph(c, m.localStatus, 2)
+		ui.Paragraph(c, L(m.localStatus), 2)
 	}
 	ui.Scroll(c).Grow(1).Gap(8).Children(func() {
 		for _, d := range m.localItems {
@@ -248,19 +248,19 @@ func (m *model) localView(c ui.C) {
 					m.localRun("detail", ref, "")
 				}
 				ui.Text(c, d.Digest.String()).Muted().FontSize(12).MaxWidth(260).Ellipsis().EllipsisTooltip(true)
-				if ui.Button(c, "删除引用").Icon(trashIcon).IconOnly().Ghost().Color(c.Theme().Danger).Tooltip("删除引用").Disabled(busy).Clicked() {
+				if ui.Button(c, L("删除引用")).Icon(trashIcon).IconOnly().Ghost().Color(c.Theme().Danger).Tooltip(L("删除引用")).Disabled(busy).Clicked() {
 					m.localRun("remove", ref, "")
 				}
 			})
 		}
 		if len(m.localItems) == 0 {
-			ui.Text(c, "尚无本地镜像，请先拉取或导入。").Muted()
+			ui.Text(c, L("尚无本地镜像，请先拉取或导入。")).Muted()
 		}
 	})
 	if m.localSelected != "" {
 		ui.Divider(c)
 		ui.Column(c).FillWidth().Pad(12).Gap(4).Background(c.Theme().Card).Border(1, c.Theme().Border).Radius(8).Children(func() {
-			ui.Paragraph(c, m.localDetail, 6)
+			ui.Paragraph(c, L(m.localDetail), 6)
 		})
 	}
 }

@@ -330,20 +330,20 @@ func (t *transferPage) view(c ui.C, m *model) {
 	}
 	count := len(t.selected(m))
 	ui.Row(c).Gap(8).Children(func() {
-		if ui.Button(c, "导入镜像").Disabled(busy).Clicked() {
+		if ui.Button(c, L("导入镜像")).Disabled(busy).Clicked() {
 			m.dialogs.chooseFiles(c, app.OpenFileOptions{Title: "导入镜像归档", AllowMultiple: true, Filters: []app.FileFilter{{Name: "TAR 镜像包", Pattern: "*.tar;*.tar.gz;*.tgz"}}}, func(paths []string) { t.files = paths; t.run(m, "import") }, &t.status)
 		}
-		if ui.Button(c, "导出镜像").Disabled(busy || count == 0).Clicked() {
+		if ui.Button(c, L("导出镜像")).Disabled(busy || count == 0).Clicked() {
 			t.openModal(m, "export")
 		}
-		if ui.Button(c, "上传镜像").Disabled(busy || count == 0).Clicked() {
+		if ui.Button(c, L("上传镜像")).Disabled(busy || count == 0).Clicked() {
 			t.openModal(m, "push")
 		}
 		ui.Spacer(c)
-		ui.Text(c, fmt.Sprintf("已选 %d / %d", count, len(m.localItems))).Muted()
+		ui.Text(c, L(fmt.Sprintf("已选 %d / %d", count, len(m.localItems)))).Muted()
 	})
 	ui.Divider(c)
-	ui.Text(c, "选择本地镜像（可多选）").Muted()
+	ui.Text(c, L("选择本地镜像（可多选）")).Muted()
 	ui.Scroll(c).Grow(1).Gap(4).Children(func() {
 		for _, d := range m.localItems {
 			ref := store.Ref(d)
@@ -358,7 +358,7 @@ func (t *transferPage) view(c ui.C, m *model) {
 					if selected {
 						prefix = "✓"
 					}
-					ui.Text(c, prefix).Color(c.Theme().Primary)
+					ui.Text(c, L(prefix)).Color(c.Theme().Primary)
 					ui.Text(c, ref).Grow(1).Ellipsis().EllipsisTooltip(true)
 				})
 			})
@@ -367,11 +367,11 @@ func (t *transferPage) view(c ui.C, m *model) {
 			}
 		}
 		if len(m.localItems) == 0 {
-			ui.Text(c, "尚无本地镜像，请先拉取或导入。").Muted()
+			ui.Text(c, L("尚无本地镜像，请先拉取或导入。")).Muted()
 		}
 	})
 	if t.status != "" {
-		ui.Paragraph(c, t.status, 3)
+		ui.Paragraph(c, L(t.status), 3)
 	}
 }
 func (t *transferPage) modal(c ui.C, m *model) {
@@ -381,37 +381,37 @@ func (t *transferPage) modal(c ui.C, m *model) {
 	busy := m.localBusy || m.browser.busy || m.dialogs.pending
 	count := len(t.selected(m))
 	if t.modalKind == "export" {
-		ui.Modal(c, &t.modalOpen, "导出镜像", ui.ModalSpec{Width: 620, Height: 420, NoClose: busy}, func() {
-			ui.Text(c, fmt.Sprintf("已选择 %d 个镜像，每个镜像独立打包。", count)).Muted()
-			ui.Label(c, "归档格式")
+		ui.Modal(c, &t.modalOpen, L("导出镜像"), ui.ModalSpec{Width: 620, Height: 420, NoClose: busy}, func() {
+			ui.Text(c, L(fmt.Sprintf("已选择 %d 个镜像，每个镜像独立打包。", count))).Muted()
+			ui.Label(c, L("归档格式"))
 			ui.Select(c, &t.format, []store.ArchiveFormat{store.DockerArchive, store.OCIArchive}, func(f store.ArchiveFormat) string {
 				if f == store.OCIArchive {
-					return "OCI Archive（多架构）"
+					return L("OCI Archive（多架构）")
 				}
-				return "Docker Archive（单架构）"
+				return L("Docker Archive（单架构）")
 			}).FillWidth().Disabled(busy)
-			ui.Label(c, "输出文件格式")
+			ui.Label(c, L("输出文件格式"))
 			ui.Select(c, &t.extension, []string{".tar", ".tar.gz"}, func(s string) string { return s }).FillWidth().Disabled(busy)
 			field(c, "保存目录", &t.outputDir, "请选择目录", busy)
-			if ui.Button(c.Key("export-directory"), "选择目录").Outline().Disabled(busy).Clicked() {
+			if ui.Button(c.Key("export-directory"), L("选择目录")).Outline().Disabled(busy).Clicked() {
 				m.dialogs.chooseDirectory(c, app.OpenDirectoryOptions{Title: "选择镜像导出目录"}, &t.outputDir, &t.status)
 			}
-			ui.Text(c, "文件名：名称_Tag.后缀（命名空间 / 替换为 _）；不覆盖已有文件。").Muted().FontSize(12)
+			ui.Paragraph(c, L("文件名：名称_Tag.后缀（命名空间 / 替换为 _）；不覆盖已有文件。"), 2)
 			if t.status != "" {
-				ui.Paragraph(c, t.status, 3)
+				ui.Paragraph(c, L(t.status), 3)
 			}
 		}, func() {
-			if ui.Button(c.Key("export-cancel"), "取消").Outline().Disabled(busy).Clicked() {
+			if ui.Button(c.Key("export-cancel"), L("取消")).Outline().Disabled(busy).Clicked() {
 				t.modalOpen = false
 			}
-			if ui.Button(c.Key("export-confirm"), "确认导出").Disabled(busy || count == 0 || strings.TrimSpace(t.outputDir) == "").Clicked() {
+			if ui.Button(c.Key("export-confirm"), L("确认导出")).Disabled(busy || count == 0 || strings.TrimSpace(t.outputDir) == "").Clicked() {
 				t.run(m, "export")
 			}
 		})
 	} else if t.modalKind == "push" {
-		ui.Modal(c, &t.modalOpen, "上传镜像", ui.ModalSpec{Width: 640, Height: 440, NoClose: busy}, func() {
-			ui.Text(c, fmt.Sprintf("已选择 %d 个镜像，保留源镜像名称和 Tag。", count)).Muted()
-			ui.Label(c, "目标仓库")
+		ui.Modal(c, &t.modalOpen, L("上传镜像"), ui.ModalSpec{Width: 640, Height: 440, NoClose: busy}, func() {
+			ui.Text(c, L(fmt.Sprintf("已选择 %d 个镜像，保留源镜像名称和 Tag。", count))).Muted()
+			ui.Label(c, L("目标仓库"))
 			choices := append([]database.Registry{{Name: "请选择目标仓库"}}, m.registries...)
 			old := t.target
 			valid := false
@@ -424,31 +424,36 @@ func (t *transferPage) modal(c ui.C, m *model) {
 			if !valid {
 				t.target = choices[0]
 			}
-			ui.Select(c, &t.target, choices, func(r database.Registry) string { return r.Name }).FillWidth().Disabled(busy)
+			ui.Select(c, &t.target, choices, func(r database.Registry) string {
+				if r.ID == 0 {
+					return L("请选择目标仓库")
+				}
+				return r.Name
+			}).FillWidth().Disabled(busy)
 			if old != t.target {
 				t.username = ""
 				t.password.SetText("")
 				t.anonymous = false
 			}
-			ui.Checkbox(c, &t.anonymous, "匿名上传").Disabled(busy)
+			ui.Checkbox(c, &t.anonymous, L("匿名上传")).Disabled(busy)
 			ui.Divider(c)
-			ui.Text(c, "临时鉴权设置（可选）").Bold()
+			ui.Text(c, L("临时鉴权设置（可选）")).Bold()
 			ui.Row(c).Gap(8).Children(func() {
 				ui.Column(c).Grow(1).Gap(3).Children(func() { field(c, "临时用户名", &t.username, "留空使用已保存凭据", busy || t.anonymous) })
 				ui.Column(c).Grow(1).Gap(3).Children(func() {
-					ui.Label(c, "临时密码 / Token")
-					ui.TextField(c, &t.password, "临时密码 / Token", "").FillWidth().ReadOnly(busy || t.anonymous)
+					ui.Label(c, L("临时密码 / Token"))
+					ui.TextField(c, &t.password, L("临时密码 / Token"), L("")).FillWidth().ReadOnly(busy || t.anonymous)
 				})
 			})
-			ui.Paragraph(c, "未填写临时凭据时使用目标仓库已保存凭据；同名不同 Digest 不覆盖。", 2)
+			ui.Paragraph(c, L("未填写临时凭据时使用目标仓库已保存凭据；同名不同 Digest 不覆盖。"), 2)
 			if t.status != "" {
-				ui.Paragraph(c, t.status, 3)
+				ui.Paragraph(c, L(t.status), 3)
 			}
 		}, func() {
-			if ui.Button(c.Key("push-cancel"), "取消").Outline().Disabled(busy).Clicked() {
+			if ui.Button(c.Key("push-cancel"), L("取消")).Outline().Disabled(busy).Clicked() {
 				t.modalOpen = false
 			}
-			if ui.Button(c.Key("push-confirm"), "确认上传").Disabled(busy || count == 0 || t.target.ID == 0).Clicked() {
+			if ui.Button(c.Key("push-confirm"), L("确认上传")).Disabled(busy || count == 0 || t.target.ID == 0).Clicked() {
 				t.run(m, "push")
 			}
 		})

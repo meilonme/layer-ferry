@@ -85,7 +85,7 @@ func TestRemoteBrowserFlow(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer images.Close()
-	if err = db.AddConfig(database.Registry{Name: "测试仓库", Address: srv.URL, Provider: registry.ProviderV2}); err != nil {
+	if err = db.AddConfig(database.Registry{Name: "Demo registry", Address: srv.URL, Provider: registry.ProviderV2}); err != nil {
 		t.Fatal(err)
 	}
 	var inv app.Invalidator
@@ -184,7 +184,7 @@ func TestRemoteBrowserFlow(t *testing.T) {
 	}
 	headerFound := false
 	for _, label := range sess.Driver().Snapshot().Labels {
-		if label.Value == "测试仓库 · Docker Registry V2 · "+srv.URL {
+		if label.Value == "Demo registry · Docker Registry V2 · "+srv.URL {
 			headerFound = true
 		}
 		if label.Value == srv.URL {
@@ -201,7 +201,7 @@ func TestRemoteBrowserFlow(t *testing.T) {
 		if err = os.MkdirAll(out, 0700); err != nil {
 			t.Fatal(err)
 		}
-		if err = sess.Screenshot(filepath.Join(out, "remote-images.png")); err != nil {
+		if err = bilingualScreenshot(sess, m, filepath.Join(out, "remote-images.png")); err != nil {
 			t.Fatal(err)
 		}
 	}

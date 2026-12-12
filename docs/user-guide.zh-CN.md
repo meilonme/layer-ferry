@@ -28,6 +28,8 @@ powershell -ExecutionPolicy Bypass -File scripts/build.ps1
 
 Beta.4 采用参考 [Motty](https://github.com/t8y2/motty) 的深色桌面布局：独立品牌图标、左对齐线性导航图标、灰蓝选中态、统一主题色、分组卡片和紧凑双列仓库编辑表单。可通过 LAYERFERRY_PREVIEW_DIR 环境变量启用 TestAppearancePreview 离屏渲染截图（仅合成样例数据）。
 
+Beta.19 支持 English（默认）和简体中文。在 Settings → Language（设置 → 界面语言）下拉选择后立即切换，语言设置保存至 SQLite。Windows 原生文件对话框的系统按钮、外部服务的原始错误及日志内容可能仍使用其自身语言。
+
 Beta.7 在设置 → 外观提供深色、浅色、跟随系统三种主题，切换立即生效并保存在现有 SQLite settings 表，默认使用深色主题。跟随系统监听 Windows 应用模式变化；未知偏好回退深色。原生系统标题栏及系统文件对话框仍遵循 Windows 自身的外观规则。
 
 ## 仓库配置
@@ -97,13 +99,13 @@ Registry 下载采用按 Digest 命名的 .resume- 临时文件。网络中断�
 
 ## Beta 打包
 
-执行 powershell -ExecutionPolicy Bypass -File scripts/release.ps1 -Version 0.9.0-beta.18，生成 build/LayerFerry.exe、build/LayerFerry.ico、对应 ZIP 和 ZIP 的 .sha256 文件。构建脚本通过 Viva winres 为 EXE 添加九尺寸 ICO 和 PE 文件版本/产品版本资源，并核对发布版本。运行时窗口也使用相同的三层镜像叠层品牌图案。无需资源编译器或额外 SDK。包中不包含本机数据目录、数据库、日志或 Go 工具链；未进行代码签名。
+执行 powershell -ExecutionPolicy Bypass -File scripts/release.ps1 -Version 0.9.0-beta.19，生成 build/LayerFerry.exe、build/LayerFerry.ico、对应 ZIP 和 ZIP 的 .sha256 文件。构建脚本通过 Viva winres 为 EXE 添加九尺寸 ICO 和 PE 文件版本/产品版本资源，并核对发布版本。运行时窗口也使用相同的三层镜像叠层品牌图案。无需资源编译器或额外 SDK。包中不包含本机数据目录、数据库、日志或 Go 工具链；未进行代码签名。
 
 详见 [开发路线](roadmap.md)。
 
 ## 重新生成文档截图
 
-在 Windows 环境下执行以下命令。测试使用独立临时数据库和本地模拟 Registry，不读取实际用户数据或凭据。确认截图内容后，可更新 docs/screenshots/ 中的对应 PNG 文件。
+在 Windows 环境下执行以下命令。测试使用独立临时数据库和本地模拟 Registry，不读取实际用户数据或凭据。截图自动在输出目录的 en/ 和 zh-CN/ 子目录中分别生成。确认截图内容后，将选中的 PNG 更新至 docs/screenshots/en/ 和 docs/screenshots/zh-CN/；英文及中文 README 分别引用对应语言的截图。
 
 ```powershell
 $env:LAYERFERRY_PREVIEW_DIR = Join-Path (Get-Location) 'build/readme-preview'
