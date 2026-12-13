@@ -71,6 +71,7 @@ func TestSyncPreviewConfirmation(t *testing.T) {
 		}
 	}
 	s.selection = "library/nginx:v1\nproject/backend:v2"
+	s.mappings = nil
 	s.addMapping(syncer.PrefixMapping{Source: "library", Target: "mirror"})
 	s.addMapping(syncer.PrefixMapping{Source: "project", Target: "backup"})
 	frame := func() {
@@ -166,6 +167,11 @@ func TestSyncPreviewConfirmation(t *testing.T) {
 	advance()
 	if !s.resultOpen {
 		t.Fatal("results missing")
+	}
+	if out := brand.Env("PREVIEW_DIR"); out != "" {
+		if err = bilingualScreenshot(sess, m, filepath.Join(out, "sync-results.png")); err != nil {
+			t.Fatal(err)
+		}
 	}
 	click("关闭")
 	advance()

@@ -8,7 +8,7 @@ LayerFerry is a standalone Windows desktop manager for Docker and OCI container 
 
 ![LayerFerry registry manager in dark mode](docs/screenshots/en/registry.png)
 
-**Windows AMD64 · Portable · Native Go + Viva GUI · Beta**
+**Windows AMD64 · Portable · Native Go + Viva GUI · v1.0.0**
 
 [Getting started](#getting-started) · [Features](#features) · [Screenshots](#screenshots) · [Build from source](#build-from-source) · [Limitations](#limitations)
 
@@ -32,7 +32,7 @@ LayerFerry is a standalone Windows desktop manager for Docker and OCI container 
 2. Extract the entire ZIP into a writable directory.
 3. Open `LayerFerry.exe`. No Docker Engine, Go installation or separate runtime is required.
 
-The project is currently in beta. Back up existing data and test with a non-production registry before performing large migrations.
+Back up existing data and test with a non-production registry before performing large migrations.
 
 ### Browse and pull images
 
@@ -47,11 +47,11 @@ registry-1.docker.io/nginx:latest
 harbor.example.com/project/backend:v1
 ```
 
-A registry address selects a matching configured registry. Repository and tag filters support partial matching where catalog access is available; exact repository lookup is also supported when a catalog is unavailable. Select a tag to view details, then pull the image into the local store. The GUI keeps the full source reference and all available platforms.
+A registry address selects a matching configured registry. Repository and tag filters support partial matching where catalog access is available; exact repository lookup is also supported when a catalog is unavailable. Repository and tag lists use a 60:40 width ratio and left-aligned rows. Select a tag to view details, then pull the image into the local store. The GUI keeps the full source reference and all available platforms.
 
 ### Transfer images
 
-In **Image transfer**, select one or more local images. Import starts after files are selected. Export creates one archive per selected reference, and upload preserves source repository names and tags at the chosen destination.
+In **Image transfer**, select one or more local images using the rounded checkboxes. Import starts after files are selected. Export creates one archive per selected reference, and upload preserves source repository names and tags at the chosen destination.
 
 | Archive format | Use case |
 | --- | --- |
@@ -62,7 +62,7 @@ Both support `.tar` and `.tar.gz`. Export names follow `{repository}_{tag}.{exte
 
 ### Synchronize registries
 
-Choose source and destination registries, then enter one selection expression per line:
+Choose a sync rule template and source and destination registries, then enter one selection expression per line:
 
 ```text
 library/nginx:latest
@@ -78,13 +78,17 @@ Add paired prefix mappings when needed:
 | `library` | `mirror` | `library/nginx:latest` → `mirror/nginx:latest` |
 | `project` | `backup` | `project/backend:v1` → `backup/backend:v1` |
 
-The longest matching source prefix wins; only its paired target prefix is applied. Explicit mappings bypass prefix rules. Blank source prefixes are fallback rules, blank targets only remove the source prefix, and duplicate source prefixes are rejected.
+The longest matching source prefix wins; only its paired target prefix is applied. Explicit mappings bypass prefix rules. Blank source prefixes are fallback rules, blank targets only remove the source prefix, rows with both fields blank are ignored, and duplicate source prefixes are rejected. The image list editor is vertically resizable.
 
 Save configurations as reusable templates, including a persistent temporary template. Choose direct streaming or local staging and a conflict policy. **Preview the synchronization plan before confirming execution.** Identical digests are skipped; conflicting tags are not overwritten unless explicitly allowed.
 
 ## Screenshots
 
 Captured from the actual Viva GUI using isolated test registries and synthetic image data. The GUI supports English (default) and Simplified Chinese. Switch instantly in Settings → Language; the choice is saved across restarts. All screenshots on this page show the English interface.
+
+### Registry configuration
+
+![Registry configuration dialog](docs/screenshots/en/registry-editor.png)
 
 ### Remote image discovery
 
@@ -135,8 +139,8 @@ These limits can be changed in Settings and take effect after restarting. The st
 GitHub Actions builds and tests Windows AMD64 packages on pushes to `main`, pull requests, and manual runs. To publish a version, push a version tag pointing to the intended commit:
 
 ```bash
-git tag -a v0.9.0-beta.19 -m "LayerFerry v0.9.0-beta.19"
-git push origin v0.9.0-beta.19
+git tag -a v1.0.0 -m "LayerFerry v1.0.0"
+git push origin v1.0.0
 ```
 
 Use a new, unused version for subsequent releases. The workflow validates the tag, builds with Go 1.27.5, runs tests and vet, checks the portable ZIP, and publishes the ZIP and its `.sha256` file to [GitHub Releases](https://github.com/meilonme/layer-ferry/releases). Prerelease tags are marked as prereleases; stable versions are published normally. Ordinary branch builds only create Actions artifacts. Existing releases are not overwritten.
@@ -158,7 +162,7 @@ The build creates `build/LayerFerry.exe` and `build/LayerFerry.ico`.
 To build a versioned portable ZIP with a SHA-256 checksum:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts/release.ps1 -Version 0.9.0-beta.19
+powershell -ExecutionPolicy Bypass -File scripts/release.ps1 -Version 1.0.0
 ```
 
 Run regression tests and vulnerability checks:

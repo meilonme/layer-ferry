@@ -73,6 +73,34 @@ func TestSyncControls(t *testing.T) {
 	if s.policy != syncer.Report {
 		t.Fatal("report not selected")
 	}
+	// Segmented choices must remain disabled during a running operation.
+	m.localBusy = true
+	frame()
+	disabled := 0
+	for _, h := range sess.Driver().Snapshot().Hits {
+		if h.IsLabel {
+			continue
+		}
+		switch h.Label {
+		case "流式直传", "本地中转", "报告冲突", "跳过冲突", "允许覆盖":
+			if !h.Disabled {
+				t.Fatalf("busy segment enabled: %s", h.Label)
+			}
+			disabled++
+			if h.Label == "允许覆盖" || h.Label == "本地中转" {
+				b := h.Bounds
+				if err = sess.Driver().Click(b.X+b.Width/2, b.Y+b.Height/2); err != nil {
+					t.Fatal(err)
+				}
+				frame()
+			}
+		}
+	}
+	if disabled != 5 || s.mode != syncer.Direct || s.policy != syncer.Report {
+		t.Fatal("busy segmented choices changed")
+	}
+	m.localBusy = false
+	frame()
 	// Both warehouse selectors and credential switches must be distinct.
 	var dropdowns, switches []struct{ x, y float32 }
 	for _, h := range sess.Driver().Snapshot().Hits {
@@ -125,8 +153,24 @@ func TestSyncControls(t *testing.T) {
 		t.Fatal("target authentication switch failed")
 	}
 	s.selection = "library/nginx:latest"
-	click("添加")
+	if len(s.mappings) != 1 || len(s.config().PrefixMappings) != 0 {
+		t.Fatal("default blank mapping missing or included in config")
+	}
+	// Removing the last row must leave a fresh blank editor, not a mapping.
+	originalID := s.mappings[0].ID
+	click("删除前缀映射")
 	frame()
+	if len(s.mappings) != 1 || s.mappings[0].ID == originalID || len(s.config().PrefixMappings) != 0 {
+		t.Fatal("last mapping was not replaced with a blank row")
+	}
+	s.mappings[0].Source, s.mappings[0].Target = "  ", "\t"
+	click("保存")
+	frame()
+	s.selectProfile(m, "")
+	frame()
+	if len(s.mappings) != 1 || s.mappings[0].Source != "" || s.mappings[0].Target != "" || len(s.config().PrefixMappings) != 0 {
+		t.Fatal("blank mapping persisted instead of being ignored")
+	}
 	click("添加")
 	frame()
 	click("添加")
@@ -169,6 +213,14 @@ func TestSyncControls(t *testing.T) {
 	}
 	s.saveAsName = "multi"
 	frame()
+	if out := brand.Env("PREVIEW_DIR"); out != "" {
+		if err = os.MkdirAll(out, 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err = bilingualScreenshot(sess, m, filepath.Join(out, "sync-save-as.png")); err != nil {
+			t.Fatal(err)
+		}
+	}
 	click("确认")
 	frame()
 	if s.saveAsOpen || s.profileName != "multi" || len(s.profiles) != 1 {
@@ -180,6 +232,9 @@ func TestSyncControls(t *testing.T) {
 	frame()
 	if !s.config().Equal(cfg) || s.sourceSaved || s.targetSaved {
 		t.Fatal("temporary restore failed")
+	}
+	if s.status != "" {
+		t.Fatalf("temporary template load should be silent: %q", s.status)
 	}
 	// Actual dropdown selection loads the named profile immediately.
 	for _, h := range sess.Driver().Snapshot().Hits {
@@ -200,6 +255,9 @@ func TestSyncControls(t *testing.T) {
 	if s.profileName != "multi" || !s.config().Equal(cfg) {
 		t.Fatal("dropdown load failed")
 	}
+	if s.status != "" {
+		t.Fatalf("saved template load should be silent: %q", s.status)
+	}
 	s.saveAsName = "multi"
 	s.saveAs(m)
 	if !strings.Contains(s.saveAsStatus, "重复") {
@@ -214,6 +272,11 @@ func TestSyncControls(t *testing.T) {
 	if !s.validPlan(m) {
 		t.Fatal("preview should be valid")
 	}
+	s.addMapping(syncer.PrefixMapping{Source: "  ", Target: "\t"})
+	if !s.validPlan(m) {
+		t.Fatal("blank mapping invalidated plan")
+	}
+	s.mappings = s.mappings[:len(s.mappings)-1]
 	s.mappings[1].Target = "extra"
 	if s.validPlan(m) {
 		t.Fatal("changed prefix accepted existing plan")

@@ -139,9 +139,13 @@ func (m *model) localModal(c ui.C) {
 	}
 	busy := m.localBusy
 	if d.kind == "gc" {
-		ui.Modal(c, &d.open, L("垃圾回收"), ui.ModalSpec{Width: 480, Height: 220, NoClose: busy}, func() {
-			ui.Paragraph(c, L(d.status), 3)
-			ui.Paragraph(c, L("确认执行垃圾回收？仅清理无引用 Blob 和残留临时文件，不影响远程仓库。执行时重新检查引用。"), 4)
+		ui.Modal(c, &d.open, L("垃圾回收"), ui.ModalSpec{Width: 500, Height: 360, NoClose: busy}, func() {
+			modalForm(c, func() {
+				ui.Text(c, L("回收预览")).Bold()
+				modalStatus(c, d.status)
+				modalSection(c, "操作确认")
+				ui.Paragraph(c, L("确认执行垃圾回收？仅清理无引用 Blob 和残留临时文件，不影响远程仓库。执行时重新检查引用。"), 4)
+			})
 		}, func() {
 			if ui.Button(c, L("取消")).Outline().Disabled(busy).Clicked() {
 				d.open = false
@@ -151,14 +155,14 @@ func (m *model) localModal(c ui.C) {
 			}
 		})
 	} else if d.kind == "tag" {
-		ui.Modal(c, &d.open, L("添加Tag"), ui.ModalSpec{Width: 560, Height: 380, NoClose: busy}, func() {
-			field(c, "地址 (base url)", &d.parts.Base, "registry.example.com:5000", busy)
-			field(c, "名称", &d.parts.Repo, "library/nginx", busy)
-			field(c, "Tag", &d.parts.Tag, "latest", busy)
-			ui.Text(c, L("保留原镜像引用，仅创建新的本地引用。")).Muted().FontSize(12)
-			if d.status != "" {
-				ui.Paragraph(c, L(d.status), 3)
-			}
+		ui.Modal(c, &d.open, L("添加Tag"), ui.ModalSpec{Width: 560, Height: 450, NoClose: busy}, func() {
+			modalForm(c, func() {
+				ui.Text(c, L("镜像引用")).Bold()
+				modalInput(c, "地址 (base url)", &d.parts.Base, "registry.example.com:5000", busy, "")
+				modalInput(c, "名称", &d.parts.Repo, "library/nginx", busy, "保留原镜像引用，仅创建新的本地引用。")
+				modalInput(c, "Tag", &d.parts.Tag, "latest", busy, "")
+				modalStatus(c, d.status)
+			})
 		}, func() {
 			if ui.Button(c, L("取消")).Outline().Disabled(busy).Clicked() {
 				d.open = false
@@ -242,6 +246,8 @@ func (m *model) localView(c ui.C) {
 				btn := ui.Button(c, ref).Grow(1).Disabled(busy)
 				if m.localSelected != ref {
 					btn.Ghost()
+				} else {
+					btn.Secondary().Background(c.Theme().Accent).Color(c.Theme().AccentForeground)
 				}
 				if btn.Clicked() {
 					m.localSelected = ref

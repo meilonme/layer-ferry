@@ -20,6 +20,7 @@ import (
 type syncPage struct {
 	source, target                      database.Registry
 	selection                           string
+	selectionResize                     syncSelectionResize
 	mappings                            []*prefixRow
 	nextMappingID                       uint64
 	profileName, profileChoice          string
@@ -50,7 +51,10 @@ func (s *syncPage) config() syncer.Config {
 	}
 	var rules []syncer.PrefixMapping
 	for _, r := range s.mappings {
-		rules = append(rules, syncer.PrefixMapping{Source: strings.TrimSpace(r.Source), Target: strings.TrimSpace(r.Target)})
+		rule := syncer.PrefixMapping{Source: strings.TrimSpace(r.Source), Target: strings.TrimSpace(r.Target)}
+		if rule.Source != "" || rule.Target != "" {
+			rules = append(rules, rule)
+		}
 	}
 	return syncer.Config{SourceAddress: s.source.Address, TargetAddress: s.target.Address, Selection: s.selection, PrefixMappings: rules, Policy: policy, Mode: mode}
 }
@@ -273,50 +277,68 @@ func (s *syncPage) view(c ui.C, m *model) {
 	}
 	s.templateBar(c, m, busy)
 	ui.Divider(c)
-	ui.Scroll(c).Grow(1).Gap(10).Children(func() {
+	// Viva paints scrollbars over the viewport's right edge. Reserve a
+	// gutter so the textarea, its resize handle and other form controls
+	// remain inside the content area even when the page needs scrolling.
+	ui.Scroll(c.Key("sync-form-scroll")).Grow(1).MinWidth(0).PadRight(14).ScrollbarSize(8).Scrollbars().Gap(14).Children(func() {
 		ui.Row(c).Gap(12).Children(func() {
-			ui.Column(c).Grow(1).Gap(4).Children(func() {
+			ui.Column(c).Grow(1).Gap(6).Children(func() {
 				ui.Label(c, L("源仓库"))
-				ui.Select(c.Key("sync-source"), &s.source, choices, label).FillWidth().Disabled(busy)
+				ui.Select(c.Key("sync-source"), &s.source, choices, label).FillWidth().Height(modalFieldHeight).Disabled(busy)
 				ui.Switch(c.Key("sync-source-auth"), &s.sourceSaved, L("使用保存凭据")).Disabled(busy)
 			})
-			ui.Column(c).Grow(1).Gap(4).Children(func() {
+			ui.Column(c).Grow(1).Gap(6).Children(func() {
 				ui.Label(c, L("目标仓库"))
-				ui.Select(c.Key("sync-target"), &s.target, choices, label).FillWidth().Disabled(busy)
+				ui.Select(c.Key("sync-target"), &s.target, choices, label).FillWidth().Height(modalFieldHeight).Disabled(busy)
 				ui.Switch(c.Key("sync-target-auth"), &s.targetSaved, L("使用保存凭据")).Disabled(busy)
 			})
 		})
-		ui.TextArea(c, &s.selection, L("镜像列表（每行一项）"), L("library/nginx:latest\nlibrary/redis:*\nproject/*\nrepo:tag => new/repo:tag")).Height(92).ReadOnly(busy)
+		ui.Column(c).FillWidth().MinWidth(0).Gap(6).Children(func() {
+			ui.Label(c, L("镜像列表（每行一项）"))
+			ui.TextArea(c.Key("sync-selection"), &s.selection, L("镜像列表（每行一项）"), L("library/nginx:latest\nlibrary/redis:*\nproject/*\nrepo:tag => new/repo:tag")).FillWidth().MinWidth(0).Height(s.selectionResize.height()).ReadOnly(busy)
+			s.selectionResize.view(c)
+		})
 		s.mappingView(c, busy)
 		ui.Row(c).Items(ui.Center).Gap(12).Children(func() {
 			ui.Text(c, L("同步模式")).Width(100).Muted()
-			ui.Radio(c.Key("sync-direct"), &s.mode, syncer.Direct, L("流式直传")).Disabled(busy)
-			ui.Radio(c.Key("sync-local"), &s.mode, syncer.Local, L("本地中转")).Disabled(busy)
+			ui.Choice(c.Key("sync-mode"), &s.mode, []syncer.Mode{syncer.Direct, syncer.Local}, func(mode syncer.Mode) string {
+				if mode == syncer.Local {
+					return L("本地中转")
+				}
+				return L("流式直传")
+			}).Width(360).Height(modalFieldHeight).Disabled(busy).DisabledOptions([]bool{busy, busy})
 		})
 		ui.Row(c).Items(ui.Center).Gap(12).Children(func() {
 			ui.Text(c, L("冲突策略")).Width(100).Muted()
-			ui.Radio(c.Key("sync-report"), &s.policy, syncer.Report, L("报告冲突")).Disabled(busy)
-			ui.Radio(c.Key("sync-skip"), &s.policy, syncer.Skip, L("跳过冲突")).Disabled(busy)
-			ui.Radio(c.Key("sync-overwrite"), &s.policy, syncer.Overwrite, L("允许覆盖")).Disabled(busy)
+			ui.Choice(c.Key("sync-policy"), &s.policy, []syncer.Policy{syncer.Report, syncer.Skip, syncer.Overwrite}, func(policy syncer.Policy) string {
+				switch policy {
+				case syncer.Skip:
+					return L("跳过冲突")
+				case syncer.Overwrite:
+					return L("允许覆盖")
+				default:
+					return L("报告冲突")
+				}
+			}).Width(360).Height(modalFieldHeight).Disabled(busy).DisabledOptions([]bool{busy, busy, busy})
 		})
 	})
 	ui.Divider(c)
 	ui.Row(c).Gap(8).Children(func() {
-		if ui.Button(c.Key("sync-preview"), L("预览同步计划")).Disabled(busy).Clicked() {
+		if ui.Button(c.Key("sync-preview"), L("预览同步计划")).Height(modalFieldHeight).Disabled(busy).Clicked() {
 			s.run(m, false)
 		}
 		if s.retrying && s.validPlan(m) && !busy {
-			if ui.Button(c.Key("sync-retry-preview"), L("预览重试计划")).Outline().Clicked() {
+			if ui.Button(c.Key("sync-retry-preview"), L("预览重试计划")).Height(modalFieldHeight).Outline().Clicked() {
 				s.previewOpen = true
 			}
 		}
 		if len(s.results) > 0 {
-			if ui.Button(c.Key("sync-results"), L("查看执行结果")).Outline().Disabled(busy).Clicked() {
+			if ui.Button(c.Key("sync-results"), L("查看执行结果")).Height(modalFieldHeight).Outline().Disabled(busy).Clicked() {
 				s.resultOpen = true
 			}
 		}
 		ui.Spacer(c)
-		if ui.Button(c.Key("sync-cancel"), L("取消同步")).Outline().Disabled(s.taskID == 0).Clicked() {
+		if ui.Button(c.Key("sync-cancel"), L("取消同步")).Height(modalFieldHeight).Outline().Disabled(s.taskID == 0).Clicked() {
 			m.tasks.Cancel(s.taskID)
 		}
 	})

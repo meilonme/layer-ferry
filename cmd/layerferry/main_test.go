@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/ui"
 	"layerferry/internal/database"
@@ -62,8 +61,7 @@ func TestNavigation(t *testing.T) {
 	if m.editor.open || len(m.registries) != 1 {
 		t.Fatalf("registry save failed: %s", m.editor.status)
 	}
-	id := m.registries[0].ID
-	click(fmt.Sprintf("编辑 #%d", id))
+	click("编辑")
 	if !m.editor.open || m.editor.config.Name != "Test registry" {
 		t.Fatal("registry edit missing")
 	}
@@ -71,7 +69,7 @@ func TestNavigation(t *testing.T) {
 	if m.editor.open {
 		t.Fatal("registry dialog did not close")
 	}
-	click(fmt.Sprintf("移除 #%d", id))
+	click("移除")
 	if !m.removeOpen {
 		t.Fatal("remove confirmation missing")
 	}

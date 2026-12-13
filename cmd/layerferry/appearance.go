@@ -6,33 +6,57 @@ import (
 	"layerferry/internal/brand"
 )
 
+// The desktop palette takes inspiration from Motty's restrained neutral
+// surfaces, while retaining LayerFerry's own blue focus and brand colors.
+// Control heights, font metrics and page geometry remain unchanged.
 func darkAppearance() ui.Theme {
 	t := ui.DarkTheme()
-	t.Background = gfx.RGB(19, 23, 30)
-	t.Foreground = gfx.RGB(230, 234, 241)
-	t.Card = gfx.RGB(26, 31, 40)
+	t.Background = gfx.RGB(22, 25, 30)
+	t.Foreground = gfx.RGB(232, 235, 240)
+	t.Card = gfx.RGB(30, 34, 40)
 	t.CardForeground = t.Foreground
-	t.CardElevated = gfx.RGB(31, 37, 47)
+	t.CardElevated = gfx.RGB(36, 40, 47)
 	t.Popover = t.CardElevated
 	t.PopoverForeground = t.Foreground
-	t.Muted = gfx.RGB(32, 39, 50)
-	t.MutedForeground = gfx.RGB(155, 166, 181)
-	t.Border = gfx.RGB(48, 57, 70)
-	t.Input = gfx.RGB(43, 51, 63)
-	t.Hover = gfx.RGB(43, 51, 64)
-	t.Primary = gfx.RGB(55, 118, 205)
-	t.PrimaryForeground = gfx.RGB(255, 255, 255)
-	t.Secondary = gfx.RGB(42, 50, 62)
+	t.Muted = gfx.RGB(39, 44, 51)
+	t.MutedForeground = gfx.RGB(165, 174, 186)
+	t.Border = gfx.RGB(49, 55, 64)
+	t.Input = gfx.RGB(56, 63, 73)
+	t.Hover = gfx.RGB(43, 49, 58)
+	t.Primary = gfx.RGB(219, 229, 242)
+	t.PrimaryForeground = gfx.RGB(23, 32, 44)
+	t.Selection = gfx.RGB(51, 82, 124)
+	t.SelectionForeground = gfx.RGB(255, 255, 255)
+	t.Secondary = gfx.RGB(43, 49, 57)
 	t.SecondaryForeground = t.Foreground
-	t.Accent = gfx.RGB(53, 64, 82)
-	t.AccentForeground = t.Foreground
-	t.Ring = gfx.RGB(111, 169, 241)
-	t.Success = gfx.RGB(78, 201, 155)
-	return t.WithControlHeight(36).WithRadius(7).WithFontSize(14)
+	t.Accent = gfx.RGB(43, 55, 71)
+	t.AccentForeground = gfx.RGB(221, 234, 250)
+	t.Ring = gfx.RGB(115, 164, 221)
+	t.Success = gfx.RGB(112, 208, 152)
+	t.Warning = gfx.RGB(232, 193, 105)
+	t.Danger = gfx.RGB(240, 124, 130)
+	t.DangerForeground = gfx.RGB(40, 17, 21)
+	t.Metrics.RadiusSurface = 10
+	return t.WithControlHeight(36).WithRadius(8).WithFontSize(14)
+}
+
+// Workbench chrome is deliberately distinct from the content cards.
+func chromeColor(t *ui.Theme) gfx.Color {
+	if t.Background == lightAppearance().Background {
+		return gfx.RGB(239, 241, 244)
+	}
+	return gfx.RGB(27, 30, 36)
+}
+
+func brandColors(t *ui.Theme) (gfx.Color, gfx.Color) {
+	if t.Background == lightAppearance().Background {
+		return gfx.RGB(220, 235, 245), gfx.RGB(30, 93, 128)
+	}
+	return gfx.RGB(38, 62, 78), gfx.RGB(133, 207, 232)
 }
 
 func lineIcon(paths ...gfx.PathCommand) gfx.Icon {
-	return gfx.Icon{ViewBox: 24, Stroke: 1.8, Cap: gfx.CapRound, Join: gfx.JoinRound, Commands: paths}
+	return gfx.Icon{ViewBox: 24, Stroke: 1.65, Cap: gfx.CapRound, Join: gfx.JoinRound, Commands: paths}
 }
 
 var navIcons = map[string]gfx.Icon{
@@ -76,9 +100,10 @@ func pageDescription(page string) string {
 
 func (m *model) sidebar(c ui.C) {
 	theme := c.Theme()
-	ui.Column(c).Width(210).FillHeight().Background(theme.Card).Pad(12).Gap(4).Children(func() {
+	brandBG, brandFG := brandColors(theme)
+	ui.Column(c).Width(210).MinWidth(210).MaxWidth(210).FillHeight().Background(chromeColor(theme)).Pad(12).Gap(4).Children(func() {
 		ui.Row(c).Height(66).PadX(8).Gap(10).Items(ui.Center).Children(func() {
-			ui.Column(c).Size(38, 38).Radius(10).Background(gfx.RGB(30, 75, 105)).Center().Children(func() { ui.Icon(c, brandIcon).Size(25, 25).Color(gfx.RGB(112, 210, 243)) })
+			ui.Column(c).Size(38, 38).Radius(10).Background(brandBG).Center().Children(func() { ui.Icon(c, brandIcon).Size(25, 25).Color(brandFG) })
 			ui.Column(c).Gap(2).Children(func() {
 				ui.Text(c, brand.Name).FontSize(20).Bold()
 				ui.Text(c, L("镜像管理工具")).FontSize(11).Muted()
@@ -99,8 +124,12 @@ func (m *model) sidebar(c ui.C) {
 			}
 			b.Children(func() {
 				ui.Row(c).Fill().Items(ui.Center).Gap(12).Children(func() {
-					ui.Icon(c, navIcons[name]).Size(20, 20).Color(theme.Foreground)
-					ui.Text(c, L(name)).FontSize(15).Color(theme.Foreground)
+					fg := theme.MutedForeground
+					if active {
+						fg = theme.AccentForeground
+					}
+					ui.Icon(c, navIcons[name]).Size(20, 20).Color(fg)
+					ui.Text(c, L(name)).FontSize(15).Color(fg)
 				})
 			})
 			if b.Clicked() {

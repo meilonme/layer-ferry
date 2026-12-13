@@ -67,9 +67,9 @@ func (m *model) view(c ui.C) {
 		ui.Row(c).Grow(1).Gap(0).Children(func() {
 			m.sidebar(c)
 			ui.Column(c).Width(1).FillHeight().Background(c.Theme().Border)
-			ui.Column(c).Grow(1).FillHeight().Pad(24).Gap(12).Children(func() {
+			ui.Column(c).Grow(1).MinWidth(0).FillHeight().Pad(24).Gap(12).Children(func() {
 				ui.Column(c).Gap(5).Children(func() {
-					ui.Text(c, L(m.page)).FontSize(26).Bold()
+					ui.Text(c, L(m.page)).FontSize(26).Weight(ui.WeightSemibold)
 					ui.Text(c, L(pageDescription(m.page))).Muted().FontSize(13)
 				})
 				ui.Divider(c)
@@ -92,7 +92,7 @@ func (m *model) view(c ui.C) {
 			})
 		})
 		ui.Divider(c)
-		ui.Row(c).Background(c.Theme().Card).PadX(16).PadY(8).Gap(12).Children(func() {
+		ui.Row(c).Background(chromeColor(c.Theme())).PadX(16).PadY(8).Gap(12).Children(func() {
 			status := "就绪"
 			if m.localBusy || m.browser.busy || m.editor.busy || m.tasks.ActiveCount() > 0 {
 				status = "正在处理任务"

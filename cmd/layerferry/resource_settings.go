@@ -84,55 +84,61 @@ func (m *model) resourceView(c ui.C) {
 	if !e.initialized {
 		e.load(defaultResourceSettings())
 	}
-	ui.Column(c).FillWidth().Pad(12).Gap(6).Background(c.Theme().Card).Border(1, c.Theme().Border).Radius(8).Children(func() {
-		ui.Text(c, L("容量与网络保护")).Bold().FontSize(16)
-		ui.Row(c).Gap(10).Children(func() {
-			ui.Column(c).Grow(1).Children(func() { field(c, "镜像存储上限 (GiB)", &e.storage, "100", false) })
-			ui.Column(c).Grow(1).Children(func() { field(c, "单次拉取上限 (GiB)", &e.pull, "20", false) })
-		})
-		ui.Row(c).Gap(10).Children(func() {
-			ui.Column(c).Grow(1).Children(func() { field(c, "磁盘保留空间 (GiB)", &e.free, "2", false) })
-			ui.Column(c).Grow(1).Children(func() { field(c, "读取空闲超时 (秒)", &e.idle, "60", false) })
-		})
-		ui.Row(c).Gap(8).Children(func() {
-			if ui.Button(c, L("保存保护设置")).Clicked() {
-				r, err := e.parse()
-				if err == nil {
-					var b []byte
-					b, err = json.Marshal(r)
+	settingsSection(c, "容量与网络保护", func() {
+		for i, row := range []struct {
+			title, description string
+			value              *string
+			placeholder        string
+		}{
+			{"镜像存储上限 (GiB)", "本地镜像内容存储的容量上限。", &e.storage, "100"},
+			{"单次拉取上限 (GiB)", "限制单次镜像拉取占用的空间。", &e.pull, "20"},
+			{"磁盘保留空间 (GiB)", "为系统和其他应用保留可用磁盘空间。", &e.free, "2"},
+			{"读取空闲超时 (秒)", "网络连续未收到响应数据时的超时限制。", &e.idle, "60"},
+		} {
+			if i > 0 {
+				ui.Divider(c)
+			}
+			settingsRow(c, row.title, row.description, func() {
+				ui.TextField(c.Key("resource-"+row.title), row.value, L(row.title), row.placeholder).Width(220)
+			})
+		}
+		ui.Divider(c)
+		settingsRow(c, "保护设置", "超限将拒绝新数据写入，不自动删除已有镜像；已存在的完整 Blob 可复用。修改需重启。", func() {
+			ui.Row(c).Gap(6).Children(func() {
+				if ui.Button(c, L("保存保护设置")).Clicked() {
+					r, err := e.parse()
 					if err == nil {
-						err = m.store.SetSetting(resourceSettingsKey, string(b))
+						var b []byte
+						b, err = json.Marshal(r)
+						if err == nil {
+							err = m.store.SetSetting(resourceSettingsKey, string(b))
+						}
+					}
+					if err != nil {
+						e.status = err.Error()
+					} else {
+						e.status = "保存成功，下次启动生效；不会自动清理已有镜像。"
 					}
 				}
-				if err != nil {
-					e.status = err.Error()
-				} else {
-					e.status = "保存成功，下次启动生效；不会自动清理已有镜像。"
+				if ui.Button(c, L("恢复保护默认值")).Outline().Clicked() {
+					e.load(defaultResourceSettings())
+					e.status = "已恢复输入框默认值，请保存。"
 				}
-			}
-			if ui.Button(c, L("恢复保护默认值")).Outline().Clicked() {
-				e.load(defaultResourceSettings())
-				e.status = "已恢复输入框默认值，请保存。"
-			}
-			if ui.Button(c, L("查看磁盘用量")).Outline().Disabled(m.localBusy || m.browser.busy || m.images == nil || m.tasks.ActiveCount() > 0).Clicked() {
-				u, err := m.images.Usage()
-				if err != nil {
-					e.usage = err.Error()
-				} else {
-					e.usage = fmt.Sprintf("镜像目录已用 %.2f GiB / %.2f GiB · 所在磁盘剩余 %.2f GiB", float64(u.StoredBytes)/float64(store.GiB), float64(m.images.Limits().MaxStorageBytes)/float64(store.GiB), float64(u.FreeBytes)/float64(store.GiB))
+				if ui.Button(c, L("查看磁盘用量")).Outline().Disabled(m.localBusy || m.browser.busy || m.images == nil || m.tasks.ActiveCount() > 0).Clicked() {
+					u, err := m.images.Usage()
+					if err != nil {
+						e.usage = err.Error()
+					} else {
+						e.usage = fmt.Sprintf("镜像目录已用 %.2f GiB / %.2f GiB · 所在磁盘剩余 %.2f GiB", float64(u.StoredBytes)/float64(store.GiB), float64(m.images.Limits().MaxStorageBytes)/float64(store.GiB), float64(u.FreeBytes)/float64(store.GiB))
+					}
 				}
-			}
+			})
 		})
 		if m.images != nil {
 			l := m.images.Limits()
-			ui.Text(c, L(fmt.Sprintf("当前生效：存储 %d GiB · 单次拉取 %d GiB · 保留 %d GiB", l.MaxStorageBytes/store.GiB, l.MaxPullBytes/store.GiB, l.MinFreeBytes/store.GiB))).Muted()
+			settingsNotice(c, fmt.Sprintf("当前生效：存储 %d GiB · 单次拉取 %d GiB · 保留 %d GiB", l.MaxStorageBytes/store.GiB, l.MaxPullBytes/store.GiB, l.MinFreeBytes/store.GiB))
 		}
-		if e.usage != "" {
-			ui.Paragraph(c, L(e.usage), 2)
-		}
-		if e.status != "" {
-			ui.Paragraph(c, L(e.status), 3)
-		}
-		ui.Paragraph(c, L("超限将拒绝新数据写入，不自动删除已有镜像；已存在的完整 Blob 可复用。修改需重启。"), 2)
+		settingsNotice(c, e.usage)
+		settingsNotice(c, e.status)
 	})
 }

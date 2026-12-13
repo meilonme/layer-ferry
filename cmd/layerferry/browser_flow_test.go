@@ -143,6 +143,14 @@ func TestRemoteBrowserFlow(t *testing.T) {
 	if b.selectedReference() != host+"/team/nginx:1.31" {
 		t.Fatal("incorrect selected reference")
 	}
+	// Repository selection updates the tag list silently on success.
+	if err = sess.ClickLabel("team/nginx"); err != nil {
+		t.Fatal(err)
+	}
+	wait(func() bool { return !b.busy })
+	if b.result != "" || len(b.tags) != 2 || b.tag != "1.31" {
+		t.Fatalf("repository selection: tags=%v status=%q", b.tags, b.result)
+	}
 	if err = sess.ClickLabel("复制"); err != nil {
 		t.Fatal(err)
 	}

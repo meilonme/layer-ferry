@@ -18,7 +18,7 @@ try {
     $names = @($archive.Entries | ForEach-Object { $_.FullName.Replace('\','/') })
     $required = @('LayerFerry.exe','README.md','README.zh-CN.md')
     foreach ($locale in @('en','zh-CN')) {
-        foreach ($image in @('registry','remote-images','transfer','export','upload','sync','sync-plan','local-gc','registry-light','settings-light')) {
+        foreach ($image in @('registry','registry-editor','remote-images','transfer','export','upload','sync','sync-plan','local-gc','registry-light','settings-light')) {
             $required += "docs/screenshots/$locale/$image.png"
         }
     }

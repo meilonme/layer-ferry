@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/vivaui/viva/app"
+	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
 )
 
@@ -323,6 +324,28 @@ func (t *transferPage) openModal(m *model, kind string) {
 		t.extension = ".tar"
 	}
 }
+
+// A drawn checkbox keeps a single click target for the entire image row.
+// Unlike text glyphs, its dimensions and rounded corners are independent of
+// the active font and language.
+var transferCheckIcon = gfx.Icon{
+	ViewBox: 24, Stroke: 2.6, Cap: gfx.CapRound, Join: gfx.JoinRound,
+	Commands: []gfx.PathCommand{gfx.MoveTo(5, 12), gfx.LineTo(10, 17), gfx.LineTo(19, 7)},
+}
+
+func transferCheckmark(c ui.C, selected bool) {
+	theme := c.Theme()
+	background, border := theme.Card, theme.MutedForeground
+	if selected {
+		background, border = theme.Primary, theme.Primary
+	}
+	ui.Column(c).Size(20, 20).Radius(5).Background(background).Border(1, border).Center().Children(func() {
+		if selected {
+			ui.Icon(c, transferCheckIcon).Size(15, 15).Color(theme.PrimaryForeground)
+		}
+	})
+}
+
 func (t *transferPage) view(c ui.C, m *model) {
 	busy := m.localBusy || m.browser.busy || m.dialogs.pending || t.modalOpen
 	if t.refs == nil {
@@ -354,11 +377,7 @@ func (t *transferPage) view(c ui.C, m *model) {
 			}
 			btn.Children(func() {
 				ui.Row(c).Fill().Items(ui.Center).Gap(12).Children(func() {
-					prefix := "□"
-					if selected {
-						prefix = "✓"
-					}
-					ui.Text(c, L(prefix)).Color(c.Theme().Primary)
+					transferCheckmark(c, selected)
 					ui.Text(c, ref).Grow(1).Ellipsis().EllipsisTooltip(true)
 				})
 			})
@@ -381,25 +400,34 @@ func (t *transferPage) modal(c ui.C, m *model) {
 	busy := m.localBusy || m.browser.busy || m.dialogs.pending
 	count := len(t.selected(m))
 	if t.modalKind == "export" {
-		ui.Modal(c, &t.modalOpen, L("导出镜像"), ui.ModalSpec{Width: 620, Height: 420, NoClose: busy}, func() {
-			ui.Text(c, L(fmt.Sprintf("已选择 %d 个镜像，每个镜像独立打包。", count))).Muted()
-			ui.Label(c, L("归档格式"))
-			ui.Select(c, &t.format, []store.ArchiveFormat{store.DockerArchive, store.OCIArchive}, func(f store.ArchiveFormat) string {
-				if f == store.OCIArchive {
-					return L("OCI Archive（多架构）")
-				}
-				return L("Docker Archive（单架构）")
-			}).FillWidth().Disabled(busy)
-			ui.Label(c, L("输出文件格式"))
-			ui.Select(c, &t.extension, []string{".tar", ".tar.gz"}, func(s string) string { return s }).FillWidth().Disabled(busy)
-			field(c, "保存目录", &t.outputDir, "请选择目录", busy)
-			if ui.Button(c.Key("export-directory"), L("选择目录")).Outline().Disabled(busy).Clicked() {
-				m.dialogs.chooseDirectory(c, app.OpenDirectoryOptions{Title: "选择镜像导出目录"}, &t.outputDir, &t.status)
-			}
-			ui.Paragraph(c, L("文件名：名称_Tag.后缀（命名空间 / 替换为 _）；不覆盖已有文件。"), 2)
-			if t.status != "" {
-				ui.Paragraph(c, L(t.status), 3)
-			}
+		ui.Modal(c, &t.modalOpen, L("导出镜像"), ui.ModalSpec{Width: 620, Height: 530, NoClose: busy}, func() {
+			modalForm(c, func() {
+				ui.Text(c, L(fmt.Sprintf("已选择 %d 个镜像，每个镜像独立打包。", count))).Muted()
+				modalSection(c, "归档设置")
+				ui.Column(c).FillWidth().Gap(6).Children(func() {
+					modalLabel(c, "归档格式", "")
+					ui.Select(c, &t.format, []store.ArchiveFormat{store.DockerArchive, store.OCIArchive}, func(f store.ArchiveFormat) string {
+						if f == store.OCIArchive {
+							return L("OCI Archive（多架构）")
+						}
+						return L("Docker Archive（单架构）")
+					}).FillWidth().Height(modalFieldHeight).Disabled(busy)
+				})
+				ui.Column(c).FillWidth().Gap(6).Children(func() {
+					modalLabel(c, "输出文件格式", "")
+					ui.Select(c, &t.extension, []string{".tar", ".tar.gz"}, func(s string) string { return s }).FillWidth().Height(modalFieldHeight).Disabled(busy)
+				})
+				modalSection(c, "保存目录")
+				ui.Row(c).Gap(12).Items(ui.End).Children(func() {
+					ui.Column(c).Grow(1).Children(func() {
+						modalInput(c, "保存目录", &t.outputDir, "请选择目录", busy, "文件名：名称_Tag.后缀（命名空间 / 替换为 _）；不覆盖已有文件。")
+					})
+					if ui.Button(c.Key("export-directory"), L("选择目录")).Height(modalFieldHeight).Outline().Disabled(busy).Clicked() {
+						m.dialogs.chooseDirectory(c, app.OpenDirectoryOptions{Title: "选择镜像导出目录"}, &t.outputDir, &t.status)
+					}
+				})
+				modalStatus(c, t.status)
+			})
 		}, func() {
 			if ui.Button(c.Key("export-cancel"), L("取消")).Outline().Disabled(busy).Clicked() {
 				t.modalOpen = false
@@ -409,46 +437,49 @@ func (t *transferPage) modal(c ui.C, m *model) {
 			}
 		})
 	} else if t.modalKind == "push" {
-		ui.Modal(c, &t.modalOpen, L("上传镜像"), ui.ModalSpec{Width: 640, Height: 440, NoClose: busy}, func() {
-			ui.Text(c, L(fmt.Sprintf("已选择 %d 个镜像，保留源镜像名称和 Tag。", count))).Muted()
-			ui.Label(c, L("目标仓库"))
-			choices := append([]database.Registry{{Name: "请选择目标仓库"}}, m.registries...)
-			old := t.target
-			valid := false
-			for _, r := range choices {
-				if r == t.target {
-					valid = true
-					break
+		ui.Modal(c, &t.modalOpen, L("上传镜像"), ui.ModalSpec{Width: 640, Height: 550, NoClose: busy}, func() {
+			modalForm(c, func() {
+				ui.Text(c, L(fmt.Sprintf("已选择 %d 个镜像，保留源镜像名称和 Tag。", count))).Muted()
+				modalSection(c, "目标仓库")
+				choices := append([]database.Registry{{Name: "请选择目标仓库"}}, m.registries...)
+				old := t.target
+				valid := false
+				for _, r := range choices {
+					if r == t.target {
+						valid = true
+						break
+					}
 				}
-			}
-			if !valid {
-				t.target = choices[0]
-			}
-			ui.Select(c, &t.target, choices, func(r database.Registry) string {
-				if r.ID == 0 {
-					return L("请选择目标仓库")
+				if !valid {
+					t.target = choices[0]
 				}
-				return r.Name
-			}).FillWidth().Disabled(busy)
-			if old != t.target {
-				t.username = ""
-				t.password.SetText("")
-				t.anonymous = false
-			}
-			ui.Checkbox(c, &t.anonymous, L("匿名上传")).Disabled(busy)
-			ui.Divider(c)
-			ui.Text(c, L("临时鉴权设置（可选）")).Bold()
-			ui.Row(c).Gap(8).Children(func() {
-				ui.Column(c).Grow(1).Gap(3).Children(func() { field(c, "临时用户名", &t.username, "留空使用已保存凭据", busy || t.anonymous) })
-				ui.Column(c).Grow(1).Gap(3).Children(func() {
-					ui.Label(c, L("临时密码 / Token"))
-					ui.TextField(c, &t.password, L("临时密码 / Token"), L("")).FillWidth().ReadOnly(busy || t.anonymous)
+				ui.Column(c).FillWidth().Gap(6).Children(func() {
+					modalLabel(c, "目标仓库", "未填写临时凭据时使用目标仓库已保存凭据；同名不同 Digest 不覆盖。")
+					ui.Select(c, &t.target, choices, func(r database.Registry) string {
+						if r.ID == 0 {
+							return L("请选择目标仓库")
+						}
+						return r.Name
+					}).FillWidth().Height(modalFieldHeight).Disabled(busy)
 				})
+				if old != t.target {
+					t.username = ""
+					t.password.SetText("")
+					t.anonymous = false
+				}
+				ui.Checkbox(c, &t.anonymous, L("匿名上传")).Disabled(busy)
+				modalSection(c, "临时鉴权设置（可选）")
+				ui.Row(c).Gap(12).Children(func() {
+					ui.Column(c).Grow(1).Children(func() {
+						modalInput(c, "临时用户名", &t.username, "留空使用已保存凭据", busy || t.anonymous, "")
+					})
+					ui.Column(c).Grow(1).Gap(6).Children(func() {
+						modalLabel(c, "临时密码 / Token", "")
+						ui.TextField(c, &t.password, L("临时密码 / Token"), L("")).FillWidth().Height(modalFieldHeight).ReadOnly(busy || t.anonymous)
+					})
+				})
+				modalStatus(c, t.status)
 			})
-			ui.Paragraph(c, L("未填写临时凭据时使用目标仓库已保存凭据；同名不同 Digest 不覆盖。"), 2)
-			if t.status != "" {
-				ui.Paragraph(c, L(t.status), 3)
-			}
 		}, func() {
 			if ui.Button(c.Key("push-cancel"), L("取消")).Outline().Disabled(busy).Clicked() {
 				t.modalOpen = false

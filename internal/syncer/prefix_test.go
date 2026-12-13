@@ -2,6 +2,17 @@ package syncer
 
 import "testing"
 
+func TestBlankPrefixRowsDoNotMap(t *testing.T) {
+	cfg := Config{PrefixMappings: []PrefixMapping{{}, {"  ", "\t"}}}
+	rules, err := cfg.Rules()
+	if err != nil || len(rules) != 0 {
+		t.Fatalf("blank mappings: %v %v", rules, err)
+	}
+	if got, err := mapRepository("library/nginx", rules); err != nil || got != "library/nginx" {
+		t.Fatalf("blank mapping changed repository: %q %v", got, err)
+	}
+}
+
 func TestMultiplePrefixes(t *testing.T) {
 	cfg := Config{PrefixMappings: []PrefixMapping{{"library", "mirror"}, {"project", "backup"}, {"project/team", "internal"}}}
 	rules, err := cfg.Rules()

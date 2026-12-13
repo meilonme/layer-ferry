@@ -51,7 +51,7 @@ func (m *model) taskView(c ui.C) {
 					case task.Failed:
 						color = c.Theme().Danger
 					case task.Running, task.Cancelling:
-						color = c.Theme().Primary
+						color = c.Theme().Ring
 					}
 					ui.Text(c, L(taskStateLabel(r.State))).Color(color)
 					if r.Cancellable && (r.State == task.Running || r.State == task.Queued) {

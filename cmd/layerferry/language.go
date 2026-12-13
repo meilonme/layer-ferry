@@ -59,31 +59,25 @@ func (m *model) setLanguage(l languageMode) error {
 	return nil
 }
 func (m *model) languageView(c ui.C) {
-	ui.Column(c).FillWidth().Pad(12).Gap(8).Background(c.Theme().Card).Border(1, c.Theme().Border).Radius(8).Children(func() {
-		ui.Row(c).Items(ui.Center).Gap(8).Children(func() {
-			ui.Text(c, L("界面语言")).Bold().FontSize(16)
-			ui.Spacer(c)
-			mode := m.language
-			if !mode.valid() {
-				mode = languageChinese
+	settingsRow(c, "界面语言", "选择界面语言，修改立即生效。", func() {
+		mode := m.language
+		if !mode.valid() {
+			mode = languageChinese
+		}
+		ui.Select(c.Key("appearance-language"), &mode, []languageMode{languageEnglish, languageChinese}, languageLabel).Width(220)
+		current := m.language
+		if !current.valid() {
+			current = languageChinese
+		}
+		if mode != current {
+			if err := m.setLanguage(mode); err != nil {
+				m.languageStatus = err.Error()
+			} else {
+				m.languageStatus = "已保存，立即生效"
 			}
-			ui.Select(c.Key("appearance-language"), &mode, []languageMode{languageEnglish, languageChinese}, languageLabel).Width(180)
-			current := m.language
-			if !current.valid() {
-				current = languageChinese
-			}
-			if mode != current {
-				if err := m.setLanguage(mode); err != nil {
-					m.languageStatus = err.Error()
-				} else {
-					m.languageStatus = "已保存，立即生效"
-				}
-			}
-		})
-		if m.languageStatus != "" {
-			ui.Text(c, L(m.languageStatus)).Muted()
 		}
 	})
+	settingsNotice(c, m.languageStatus)
 }
 
 type translationPattern struct {

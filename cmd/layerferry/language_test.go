@@ -33,6 +33,8 @@ func TestLanguageMessages(t *testing.T) {
 		{"已保存为新模板：设置", "Saved as new template: 设置"},
 		{"元数据目录：D:\\设置", "Metadata directory: D:\\设置"},
 		{"确认执行（允许覆盖）", "Confirm overwrite"},
+		{"旧版多前缀已按顺序配对，原多目标展开规则不再使用，请检查每行映射；模板中的仓库已移除，请重新选择", "Legacy prefixes paired by position. Review each mapping. A registry in the template was removed. Select it again."},
+		{"模板中的仓库已移除，请重新选择", "A registry in the template was removed. Select it again."},
 		{"unknown diagnostic", "unknown diagnostic"},
 	}
 	for _, c := range cases {
@@ -121,7 +123,7 @@ func TestLanguageGUI(t *testing.T) {
 	shot("registry-en")
 	click("Add registry")
 	advance()
-	show("Authentication")
+	show("Authentication and connection test")
 	shot("registry-editor-en")
 	click("Cancel")
 	advance()

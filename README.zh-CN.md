@@ -8,7 +8,7 @@ LayerFerry 是一款独立的 Windows Docker / OCI 容器镜像管理工具，�
 
 ![LayerFerry 深色主题仓库管理界面](docs/screenshots/zh-CN/registry.png)
 
-**Windows AMD64 · 绿色便携 · Go + Viva 原生 GUI · Beta**
+**Windows AMD64 · 绿色便携 · Go + Viva 原生 GUI · v1.0.0**
 
 [快速开始](#快速开始) · [功能特性](#功能特性) · [界面截图](#界面截图) · [源码构建](#源码构建) · [当前限制](#当前限制)
 
@@ -32,7 +32,7 @@ LayerFerry 是一款独立的 Windows Docker / OCI 容器镜像管理工具，�
 2. 将 ZIP 完整解压到可写目录。
 3. 双击 `LayerFerry.exe`，无需 Docker Engine、Go 或额外运行环境。
 
-项目目前仍处于 Beta 阶段，执行大规模迁移前请备份数据，并先在非生产仓库测试。
+执行大规模迁移前请备份数据，并先在非生产仓库测试。
 
 ### 浏览及拉取镜像
 
@@ -47,11 +47,11 @@ registry-1.docker.io/nginx:latest
 harbor.example.com/project/backend:v1
 ```
 
-输入仓库地址时自动匹配已配置的仓库。支持目录查询时进行路径及 Tag 模糊匹配，目录不可用时支持精确镜像查询。选择 Tag 后自动显示详情，点击拉取到本地即可下载完整平台镜像，并保留完整源引用。
+输入仓库地址时自动匹配已配置的仓库。支持目录查询时进行路径及 Tag 模糊匹配，目录不可用时支持精确镜像查询。仓库和 Tag 列表按 6:4 比例展示，内容左对齐。选择 Tag 后自动显示详情，点击拉取到本地即可下载完整平台镜像，并保留完整源引用。
 
 ### 镜像传输
 
-在「镜像传输」页面选择一个或多个镜像。导入选择文件后立即执行；导出将每个选中的引用分别打包；上传至目标仓库时保留源镜像名称及 Tag。
+在「镜像传输」页面通过圆角复选框选择一个或多个镜像。导入选择文件后立即执行；导出将每个选中的引用分别打包；上传至目标仓库时保留源镜像名称及 Tag。
 
 | 归档格式 | 适用场景 |
 | --- | --- |
@@ -62,7 +62,7 @@ harbor.example.com/project/backend:v1
 
 ### 跨仓库同步
 
-选择源仓库和目标仓库，每行输入一个同步表达式：
+选择同步规则模板、源仓库和目标仓库，每行输入一个同步表达式：
 
 ```text
 library/nginx:latest
@@ -78,13 +78,17 @@ library/nginx:1.28 => mirror/nginx:stable
 | `library` | `mirror` | `library/nginx:latest` → `mirror/nginx:latest` |
 | `project` | `backup` | `project/backend:v1` → `backup/backend:v1` |
 
-多个源前缀匹配时选择最长项，仅应用同一行目标前缀；显式映射不使用前缀规则。源前缀留空为兜底规则，目标留空仅移除，重复源前缀报错。
+多个源前缀匹配时选择最长项，仅应用同一行目标前缀；显式映射不使用前缀规则。源前缀留空为兜底规则，目标留空仅移除，两侧均为空的行忽略，重复源前缀报错。镜像列表输入框支持拖动调整高度。
 
 配置可保存为可复用模板，临时模板也支持持久化。选择流式直传或本地中转，并设置冲突策略。**先预览同步计划，再确认执行。** 相同 Digest 自动跳过，未明确允许时不覆盖冲突 Tag。
 
 ## 界面截图
 
 以下截图来自 Viva GUI 实际渲染，使用隔离测试仓库及模拟镜像数据，不包含真实仓库凭据。软件界面支持 English（默认）和简体中文，可在 Settings → Language（设置 → 界面语言）即时切换，重启后保留选择。本页所有截图均使用简体中文界面。
+
+### 仓库配置
+
+![仓库配置弹窗](docs/screenshots/zh-CN/registry-editor.png)
 
 ### 远程镜像查询
 
@@ -135,8 +139,8 @@ library/nginx:1.28 => mirror/nginx:stable
 GitHub Actions 在 `main` 分支推送、Pull Request 及手动运行时自动编译和测试 Windows AMD64 包。发布版本时，在目标提交上创建版本 Tag 并推送：
 
 ```bash
-git tag -a v0.9.0-beta.19 -m "LayerFerry v0.9.0-beta.19"
-git push origin v0.9.0-beta.19
+git tag -a v1.0.0 -m "LayerFerry v1.0.0"
+git push origin v1.0.0
 ```
 
 后续发布请使用尚未使用的新版本号。工作流校验 Tag，使用 Go 1.27.5 构建，执行测试和 Go Vet，校验便携 ZIP，然后将 ZIP 及 `.sha256` 文件自动发布到 [GitHub Releases](https://github.com/meilonme/layer-ferry/releases)。带预发布后缀的版本自动标记为预发布，正式版本正常发布。普通分支构建仅生成 Actions 构建产物，不覆盖已有 Release。
@@ -158,7 +162,7 @@ powershell -ExecutionPolicy Bypass -File scripts/build.ps1
 生成带版本号及 SHA-256 校验值的便携 ZIP：
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts/release.ps1 -Version 0.9.0-beta.19
+powershell -ExecutionPolicy Bypass -File scripts/release.ps1 -Version 1.0.0
 ```
 
 回归测试及依赖漏洞检查：

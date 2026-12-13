@@ -145,6 +145,11 @@ func TestLocalImageManagementFlow(t *testing.T) {
 	if !d.open || d.parts.Base != host || d.parts.Repo != "team/image" || d.parts.Tag != "v1" {
 		t.Fatalf("tag defaults %+v", d)
 	}
+	if out := brand.Env("PREVIEW_DIR"); out != "" {
+		if err = bilingualScreenshot(sess, m, filepath.Join(out, "local-tag.png")); err != nil {
+			t.Fatal(err)
+		}
+	}
 	click("确认")
 	wait()
 	if !d.open || !strings.Contains(d.status, "Tag 重复") {
@@ -169,6 +174,37 @@ func TestLocalImageManagementFlow(t *testing.T) {
 	frame()
 	if len(m.transfer.selected(m)) != 2 {
 		t.Fatal("multi-select failed")
+	}
+	// The larger checkbox is drawn inside the existing row hit target.
+	// Clicking its center must toggle exactly one reference, not twice.
+	foundCheck := false
+	for _, hit := range sess.Driver().Snapshot().Hits {
+		if hit.Label != alias || hit.IsLabel || hit.Disabled {
+			continue
+		}
+		b := hit.Bounds
+		if err = sess.Driver().Click(b.X+22, b.Y+b.Height/2); err != nil {
+			t.Fatal(err)
+		}
+		frame()
+		foundCheck = true
+		break
+	}
+	if !foundCheck || m.transfer.refs[alias] || len(m.transfer.selected(m)) != 1 {
+		t.Fatal("checkbox click did not deselect exactly one image")
+	}
+	if out := brand.Env("PREVIEW_DIR"); out != "" {
+		if err = os.MkdirAll(out, 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err = bilingualScreenshot(sess, m, filepath.Join(out, "transfer-checkbox.png")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	click(alias)
+	frame()
+	if !m.transfer.refs[alias] || len(m.transfer.selected(m)) != 2 {
+		t.Fatal("row click did not restore selection")
 	}
 	if out := brand.Env("PREVIEW_DIR"); out != "" {
 		if err = os.MkdirAll(out, 0700); err != nil {
@@ -242,6 +278,19 @@ func TestLocalImageManagementFlow(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// Both credentials must be visible above the fixed footer without scrolling.
+	visibleCredentials := 0
+	for _, hit := range sess.Driver().Snapshot().Hits {
+		if !hit.IsLabel && (hit.Label == "临时用户名" || hit.Label == "临时密码 / Token") {
+			if hit.Bounds.Height < 37 {
+				t.Fatal("credential field clipped")
+			}
+			visibleCredentials++
+		}
+	}
+	if visibleCredentials != 2 {
+		t.Fatalf("visible credentials: %d", visibleCredentials)
+	}
 	for _, hit := range sess.Driver().Snapshot().Hits {
 		if hit.Layer > 0 && (hit.Label == "目标镜像名称" || hit.Label == "目标 Tag" || hit.Label == ref || hit.Label == alias) {
 			t.Fatal("obsolete upload input")
@@ -306,6 +355,16 @@ func TestLocalImageManagementFlow(t *testing.T) {
 		if err = bilingualScreenshot(sess, m, filepath.Join(out, "local-gc.png")); err != nil {
 			t.Fatal(err)
 		}
+	}
+	var warningText strings.Builder
+	for _, label := range sess.Driver().Snapshot().Labels {
+		if label.Layer > 0 {
+			warningText.WriteString(label.Value)
+		}
+	}
+	normalize := func(s string) string { return strings.Join(strings.Fields(s), "") }
+	if !strings.Contains(normalize(warningText.String()), normalize("确认执行垃圾回收？仅清理无引用 Blob 和残留临时文件，不影响远程仓库。执行时重新检查引用。")) {
+		t.Fatalf("confirmation warning not visible: %s", warningText.String())
 	}
 	click("取消")
 	advance()

@@ -50,6 +50,18 @@ PEM 证书|PEM certificates
 Docker Hub 命名空间|Docker Hub namespace
 Nexus Docker 仓库名称|Nexus Docker repository name
 基本信息|General
+操作确认|Confirm operation
+回收预览|Reclamation preview
+镜像引用|Image reference
+归档设置|Archive settings
+模板信息|Template details
+计划概览|Plan overview
+计划明细|Plan details
+结果概览|Result overview
+结果明细|Result details
+高级设置|Advanced settings
+测试链接|Connection test
+身份认证与测试链接|Authentication and connection test
 身份认证|Authentication
 鉴权方式|Authentication method
 保留已保存凭据|Keep saved credentials
@@ -67,6 +79,9 @@ Nexus Docker 仓库名称|Nexus Docker repository name
 选择 CA 文件|Choose CA file
 选择 CA 证书|Choose CA certificate
 仅填写确认可信的认证服务器；允许向这些地址发送本仓库凭据。不要填写不可信地址。|Only enter trusted authentication services. Registry credentials may be sent to these origins.
+测试镜像名称|Test repository
+可信认证服务（可选）|Trusted token origins (optional)
+使用逗号分隔 HTTPS origin。仅填写确认可信的认证服务器；允许向这些地址发送本仓库凭据。不要填写不可信地址。|Separate HTTPS origins with commas. Only enter trusted authentication services. Registry credentials may be sent to these origins.
 测试镜像名称（鉴权测试必填）|Test repository (required for authentication test)
 测试连接及鉴权|Test connection
 添加仓库|Add registry
@@ -77,10 +92,9 @@ Nexus Docker 仓库名称|Nexus Docker repository name
 取消移除|Cancel
 确认移除|Remove
 移除 %s 的本地挂载配置？不会删除远程镜像或已保存的系统凭据。|Remove registry configuration for %s? Remote images and saved credentials will remain.
-浏览镜像 #%d|Browse #%d
-编辑 #%d|Edit #%d
-移除 #%d|Remove #%d
-已挂载仓库 · %d|Configured registries · %d
+浏览镜像|Browse images
+编辑|Edit
+移除|Remove
 搜索仓库|Search registries
 按名称或地址搜索|Search by name or address
 没有匹配的仓库|No matching registries
@@ -242,6 +256,8 @@ TAR 镜像包|TAR image archives
 无效的归档格式|Invalid archive format
 无效的输出文件格式|Invalid file format
 模板|Template
+同步规则模板|Sync rule template
+拖动调整镜像列表高度|Drag to resize the image list
 临时模板|Temporary template
 （已保存）| (saved)
 另存为|Save as
@@ -255,9 +271,9 @@ TAR 镜像包|TAR image archives
 模板已保存；列表刷新失败：|Template saved; list refresh failed:\x20
 新模板已保存；列表刷新失败：|New template saved; list refresh failed:\x20
 已保存为新模板：|Saved as new template:\x20
-已加载模板，请重新预览|Template loaded. Preview again.
-；旧版多前缀已按顺序配对，原多目标展开规则不再使用，请检查每行映射|; legacy prefixes paired by position. Review each mapping.
-；模板中的仓库已移除，请重新选择|; a registry in the template was removed. Select it again.
+旧版多前缀已按顺序配对，原多目标展开规则不再使用，请检查每行映射|Legacy prefixes paired by position. Review each mapping.
+模板中的仓库已移除，请重新选择|A registry in the template was removed. Select it again.
+；模板中的仓库已移除，请重新选择| A registry in the template was removed. Select it again.
 镜像列表（每行一项）|Images (one per line)
 前缀映射|Prefix mappings
 移除源前缀（可选）|Remove source prefix (optional)
@@ -267,7 +283,7 @@ TAR 镜像包|TAR image archives
 删除前缀映射|Delete mapping
 删除本行前缀映射|Delete this prefix mapping
 未配置前缀映射，保留原镜像名称。|No mappings configured; original repository names are retained.
-最长源前缀优先，仅使用同一行目标前缀；源留空为兜底，目标留空仅移除。|Longest source prefix wins; only its paired target is applied. Blank source is a fallback; blank target removes only.
+最长源前缀优先，仅使用同一行目标前缀；源留空为兜底，目标留空仅移除；两侧均为空时不参与映射。|Longest source prefix wins; only its paired target is applied. Blank source is a fallback; blank target removes only. Rows with both fields blank are ignored.
 同步模式|Sync mode
 流式直传|Streaming
 本地中转|Local staging
@@ -323,6 +339,24 @@ TAR 镜像包|TAR image archives
 任务历史写入失败；本次任务记录可能未保存。|Task history write failed; this session's records may not be saved.
 保留最近 100 条任务；队列最多 32 个等待项。拉取失败可在本次会话按固定 Digest 重试，重启不自动重放。|Keeps the latest 100 tasks and up to 32 queued items. Failed pulls can be retried with pinned digests in this session; restart does not replay tasks.
 外观|Appearance
+语言与外观|Language and appearance
+应用版本|Application version
+选择界面语言，修改立即生效。|Choose a display language. Changes apply immediately.
+存储目录|Storage directories
+下次启动镜像目录|Image directory on next launch
+留空恢复默认。切换目录不会搬迁原有数据；请选择空目录或已有 OCI Layout。|Leave blank to restore the default. Changing the directory does not move data; choose an empty directory or an existing OCI layout.
+如需迁移，请退出程序后自行复制完整 images 目录。|To migrate images, close the app and copy the complete images directory manually.
+元数据目录|Metadata directory
+当前镜像目录|Current image directory
+保存仓库配置、同步模板和任务记录。|Stores registry configurations, synchronization templates and task history.
+当前使用的本地 OCI 镜像存储位置。|Location of the active local OCI image store.
+本地镜像内容存储的容量上限。|Maximum capacity of the local image content store.
+限制单次镜像拉取占用的空间。|Maximum space used by a single image pull.
+为系统和其他应用保留可用磁盘空间。|Keep free disk space for the system and other applications.
+网络连续未收到响应数据时的超时限制。|Time limit when no response data is received.
+保护设置|Resource limits
+运行日志|Runtime logs
+日志文件|Log file
 应用主题|Theme
 深色|Dark
 浅色|Light

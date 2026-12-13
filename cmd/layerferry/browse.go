@@ -164,7 +164,6 @@ func (b *browser) run(m *model, op string) {
 						out.search.Tags, tag = selectTags(tags, q.Tag)
 						out.search.Tag = tag
 					}
-					out.message = fmt.Sprintf("%s · %d 个匹配 Tag", repo, len(out.search.Tags))
 				}
 				if err == nil && repo != "" && tag != "" {
 					var src *registry.ImageSource
@@ -272,6 +271,25 @@ func detailLines(info registry.ManifestInfo) []string {
 	}
 	return lines
 }
+
+// Browser rows retain the full reference as their accessible label, but
+// draw a left-aligned, ellipsized label within the available column width.
+func browserListButton(c ui.C, label string, selected, busy bool) bool {
+	theme := c.Theme()
+	fg := theme.Foreground
+	btn := ui.Button(c, label).FillWidth().MinWidth(0).Justify(ui.Start).PadX(12).Disabled(busy)
+	if selected {
+		btn.Secondary().Background(theme.Accent).Color(theme.AccentForeground)
+		fg = theme.AccentForeground
+	} else {
+		btn.Ghost()
+	}
+	btn.Children(func() {
+		ui.Text(c, label).Grow(1).MinWidth(0).Weight(ui.WeightMedium).Color(fg).Ellipsis().EllipsisTooltip(true)
+	})
+	return btn.Clicked()
+}
+
 func (b *browser) view(c ui.C, m *model) {
 	busy := b.busy || m.editor.busy
 	ui.Column(c).FillWidth().Pad(12).Gap(6).Background(c.Theme().Card).Border(1, c.Theme().Border).Radius(8).Children(func() {
@@ -383,20 +401,17 @@ func (b *browser) view(c ui.C, m *model) {
 	if b.result != "" {
 		ui.Paragraph(c, L(b.result), 2)
 	}
-	ui.Row(c).Grow(1).Gap(12).Children(func() {
-		ui.Column(c).Grow(2).Gap(6).Children(func() {
+	ui.Row(c).Grow(1).MinWidth(0).Gap(12).Children(func() {
+		// Divide available width in a fixed 60:40 ratio, independent of text length.
+		ui.Column(c).Basis(0).MinWidth(0).Grow(6).Gap(6).Children(func() {
 			ui.Text(c, L(fmt.Sprintf("镜像仓库（%d）", len(b.repos)))).Bold()
-			ui.Scroll(c).Grow(1).Gap(4).Children(func() {
+			ui.Scroll(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
 				for i, r := range b.repos {
 					if i >= 500 {
 						ui.Text(c, L("仅展示前 500 项，请缩小搜索范围。")).Muted()
 						break
 					}
-					btn := ui.Button(c.Key("repo-"+r), r).FillWidth().Disabled(b.busy || m.editor.busy)
-					if b.repo != r {
-						btn.Ghost()
-					}
-					if btn.Clicked() {
+					if browserListButton(c.Key("repo-"+r), r, b.repo == r, b.busy || m.editor.busy) {
 						b.repo = r
 						b.run(m, "tags")
 					}
@@ -406,19 +421,15 @@ func (b *browser) view(c ui.C, m *model) {
 				}
 			})
 		})
-		ui.Column(c).Grow(1).Gap(6).Children(func() {
+		ui.Column(c).Basis(0).MinWidth(0).Grow(4).Gap(6).Children(func() {
 			ui.Text(c, L(fmt.Sprintf("Tags（%d）", len(b.tags)))).Bold()
-			ui.Scroll(c).Grow(1).Gap(4).Children(func() {
+			ui.Scroll(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
 				for i, t := range b.tags {
 					if i >= 500 {
 						ui.Text(c, L("仅展示前 500 项，请在搜索中追加 :Tag 关键字。")).Muted()
 						break
 					}
-					btn := ui.Button(c.Key("tag-"+t), t).FillWidth().Disabled(b.busy || m.editor.busy)
-					if b.tag != t {
-						btn.Ghost()
-					}
-					if btn.Clicked() {
+					if browserListButton(c.Key("tag-"+t), t, b.tag == t, b.busy || m.editor.busy) {
 						b.tag = t
 						b.run(m, "manifest")
 					}

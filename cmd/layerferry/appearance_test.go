@@ -75,7 +75,7 @@ func TestAppearancePreview(t *testing.T) {
 	if err = sess.Advance(350 * time.Millisecond); err != nil {
 		t.Fatal(err)
 	}
-	if err = sess.Expect("text", "身份认证"); err != nil {
+	if err = sess.Expect("text", "身份认证与测试链接"); err != nil {
 		t.Fatal(err)
 	}
 	if err = bilingualScreenshot(sess, m, filepath.Join(out, "registry-editor.png")); err != nil {
