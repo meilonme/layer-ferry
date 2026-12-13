@@ -26,6 +26,8 @@ powershell -ExecutionPolicy Bypass -File scripts/build.ps1
 
 ## 界面
 
+GUI 使用 [Viva](https://github.com/vivaui/viva)（当前依赖版本 `v0.6.12`）。它是 Go 原生 GPU 桌面框架，Windows 后端使用 Win32 和 Direct3D 11，无需 WebView 或捆绑浏览器运行时。LayerFerry 通过 Viva 的 Go 布局和控件实现主题、弹窗、原生文件对话框及离屏 GUI 测试，并以无 CGO 的方式构建 Windows AMD64 EXE。框架的开发指南、API 和组件示例见 [Viva 官方文档](https://vivaui.dev/)。Viva 的其他平台支持不代表 LayerFerry 已支持对应平台。
+
 1.0.0 延续参考 [Motty](https://github.com/t8y2/motty) 的原生桌面风格：中性深浅色主题、灰蓝选中态、分组设置卡片、统一弹窗字段高度和间距、字段旁感叹号悬停说明。仓库卡片的类型徽标顶部对齐，浏览镜像位于左侧，编辑和移除位于右侧。可通过 LAYERFERRY_PREVIEW_DIR 环境变量启用 TestAppearancePreview 离屏渲染截图（仅合成样例数据）。
 
 Beta.19 支持 English（默认）和简体中文。在 Settings → Language（设置 → 界面语言）下拉选择后立即切换，语言设置保存至 SQLite。Windows 原生文件对话框的系统按钮、外部服务的原始错误及日志内容可能仍使用其自身语言。

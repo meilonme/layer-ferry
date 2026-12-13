@@ -10,7 +10,7 @@ LayerFerry is a standalone Windows desktop manager for Docker and OCI container 
 
 **Windows AMD64 · Portable · Native Go + Viva GUI · v1.0.0**
 
-[Getting started](#getting-started) · [Features](#features) · [Screenshots](#screenshots) · [Build from source](#build-from-source) · [Limitations](#limitations)
+[Getting started](#getting-started) · [Features](#features) · [Screenshots](#screenshots) · [GUI framework](#gui-framework) · [Build from source](#build-from-source) · [Limitations](#limitations)
 
 ## Features
 
@@ -146,6 +146,15 @@ git push origin v1.0.0
 Use a new, unused version for subsequent releases. The workflow validates the tag, builds with Go 1.27.5, runs tests and vet, checks the portable ZIP, and publishes the ZIP and its `.sha256` file to [GitHub Releases](https://github.com/meilonme/layer-ferry/releases). Prerelease tags are marked as prereleases; stable versions are published normally. Ordinary branch builds only create Actions artifacts. Existing releases are not overwritten.
 
 Track progress in [Actions](https://github.com/meilonme/layer-ferry/actions/workflows/build-release.yml).
+
+## GUI framework
+
+LayerFerry is built with [Viva](https://github.com/vivaui/viva), a Go-first, GPU-native desktop GUI framework. On Windows, Viva uses Win32 and Direct3D 11 with system text rendering. LayerFerry draws its interface with Go components rather than HTML/CSS, so it does not require a WebView, Electron, or a bundled browser runtime.
+
+Viva provides the layout and controls, theme system, native file dialogs, and headless GUI testing used by LayerFerry. The project currently pins Viva `v0.6.12` in `go.mod` and builds for Windows AMD64 with CGO disabled. Viva itself also targets macOS and Linux; LayerFerry currently supports Windows AMD64 only.
+
+- [Viva GitHub repository](https://github.com/vivaui/viva)
+- [Viva official documentation and component examples](https://vivaui.dev/)
 
 ## Build from source
 

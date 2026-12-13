@@ -10,7 +10,7 @@ LayerFerry 是一款独立的 Windows Docker / OCI 容器镜像管理工具，�
 
 **Windows AMD64 · 绿色便携 · Go + Viva 原生 GUI · v1.0.0**
 
-[快速开始](#快速开始) · [功能特性](#功能特性) · [界面截图](#界面截图) · [源码构建](#源码构建) · [当前限制](#当前限制)
+[快速开始](#快速开始) · [功能特性](#功能特性) · [界面截图](#界面截图) · [GUI 框架](#gui-框架) · [源码构建](#源码构建) · [当前限制](#当前限制)
 
 ## 功能特性
 
@@ -146,6 +146,15 @@ git push origin v1.0.0
 后续发布请使用尚未使用的新版本号。工作流校验 Tag，使用 Go 1.27.5 构建，执行测试和 Go Vet，校验便携 ZIP，然后将 ZIP 及 `.sha256` 文件自动发布到 [GitHub Releases](https://github.com/meilonme/layer-ferry/releases)。带预发布后缀的版本自动标记为预发布，正式版本正常发布。普通分支构建仅生成 Actions 构建产物，不覆盖已有 Release。
 
 在 [Actions](https://github.com/meilonme/layer-ferry/actions/workflows/build-release.yml) 查看执行进度。
+
+## GUI 框架
+
+LayerFerry 基于 [Viva](https://github.com/vivaui/viva) 开发。Viva 是一个以 Go 为核心、采用原生 GPU 渲染的桌面 GUI 框架，在 Windows 上通过 Win32、Direct3D 11 及系统文字渲染能力绘制界面。LayerFerry 直接使用 Go 组件构建桌面界面，不依赖 HTML/CSS 页面、WebView、Electron 或内置浏览器运行时。
+
+Viva 为 LayerFerry 提供布局与控件、主题、原生文件对话框和 GUI 离屏测试能力。当前项目在 `go.mod` 中固定使用 Viva `v0.6.12`，禁用 CGO 构建 Windows AMD64 便携程序。Viva 框架本身还面向 macOS 和 Linux，但 LayerFerry 当前仅支持 Windows AMD64。
+
+- [Viva GitHub 开源项目](https://github.com/vivaui/viva)
+- [Viva 官方文档及组件示例](https://vivaui.dev/)
 
 ## 源码构建
 
