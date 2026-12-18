@@ -43,12 +43,12 @@ func (m *model) submitBrowserPull(b *browser) {
 	if req.Mounted {
 		cred = registry.Credentials{}
 	} // reload system credentials at execution
-	id, err := m.enqueuePull(req, cred)
+	_, err := m.enqueuePull(req, cred)
 	if err != nil {
 		b.result = err.Error()
 		return
 	}
-	b.result = fmt.Sprintf("已加入拉取队列 #%d，可在任务中心查看进度", id)
+	b.result = ""
 }
 func (m *model) enqueuePull(req pullRequest, temporary registry.Credentials) (uint64, error) {
 	if req.Mounted {

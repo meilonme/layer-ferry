@@ -75,7 +75,11 @@ func (t *PushTarget) writeOnce(ctx context.Context, digest v1.Hash, progress fun
 	if err != nil || skip {
 		return err
 	}
-	opts := t.client.options(ctx)
+	opts := append(
+		t.client.options(ctx),
+		remote.WithRetryBackoff(remote.Backoff{Steps: 1}),
+		remote.WithRetryPredicate(func(error) bool { return false }),
+	)
 	if progress != nil {
 		updates := make(chan v1.Update, 64)
 		done := make(chan struct{})

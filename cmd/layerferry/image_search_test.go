@@ -92,6 +92,13 @@ func TestMatchSearchMount(t *testing.T) {
 	}
 }
 
+func TestFilterMatchesPreservesServerOrder(t *testing.T) {
+	got := filterMatches([]string{"team/z", "team/a", "team/z"}, "team/")
+	if !reflect.DeepEqual(got, []string{"team/z", "team/a"}) {
+		t.Fatalf("unexpected order: %v", got)
+	}
+}
+
 type fakeSearch struct {
 	catalog    []string
 	tags       map[string][]string

@@ -2,7 +2,6 @@ package registry
 
 import (
 	"context"
-	"errors"
 	"io"
 	"strings"
 
@@ -48,10 +47,18 @@ func (s *ImageSource) Manifest(ctx context.Context, ref string) (v1.Descriptor, 
 	if err != nil {
 		return v1.Descriptor{}, nil, err
 	}
-	if strings.HasPrefix(ref, "sha256:") && d.Digest.String() != ref {
-		return v1.Descriptor{}, nil, errors.New("requested manifest digest mismatch")
+	expected := ""
+	if strings.HasPrefix(ref, "sha256:") {
+		expected = ref
 	}
-	return d.Descriptor, d.Manifest, nil
+	computed, err := verifyRemoteManifest(d, expected)
+	if err != nil {
+		return v1.Descriptor{}, nil, err
+	}
+	desc := d.Descriptor
+	desc.Digest = computed
+	desc.Size = int64(len(d.Manifest))
+	return desc, d.Manifest, nil
 }
 func (s *ImageSource) Blob(ctx context.Context, d v1.Descriptor) (io.ReadCloser, error) {
 	ref, err := name.NewDigest(s.repo.Name()+"@"+d.Digest.String(), s.nameOptions()...)

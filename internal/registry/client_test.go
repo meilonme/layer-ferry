@@ -46,6 +46,44 @@ func TestCatalogAndTags(t *testing.T) {
 		t.Fatal("HTTP credentials accepted")
 	}
 }
+func TestPagerLimits(t *testing.T) {
+	calls := 0
+	pager := &CatalogPager{
+		limits: PagerLimits{MaxPages: 2, MaxItems: 1},
+		next: func(context.Context) (CatalogPage, error) {
+			calls++
+			return CatalogPage{Repositories: []string{fmt.Sprintf("repo-%d", calls)}, Done: false}, nil
+		},
+	}
+	if _, err := pager.Next(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pager.Next(context.Background()); err == nil {
+		t.Fatal("item limit was not enforced")
+	}
+	if calls != 2 {
+		t.Fatalf("unexpected calls: %d", calls)
+	}
+}
+func TestPagerPageLimit(t *testing.T) {
+	calls := 0
+	pager := &CatalogPager{
+		limits: PagerLimits{MaxPages: 1},
+		next: func(context.Context) (CatalogPage, error) {
+			calls++
+			return CatalogPage{Repositories: []string{"repo"}, Done: false}, nil
+		},
+	}
+	if _, err := pager.Next(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pager.Next(context.Background()); err == nil {
+		t.Fatal("page limit was not enforced")
+	}
+	if calls != 1 {
+		t.Fatalf("unexpected calls: %d", calls)
+	}
+}
 func TestBasicAuthAndManifest(t *testing.T) {
 	const raw = `{"schemaVersion":2,"mediaType":"application/vnd.oci.image.index.v1+json","manifests":[]}`
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -16,6 +16,14 @@ func TestResourceSettings(t *testing.T) {
 	if err != nil || defaults != defaultResourceSettings() {
 		t.Fatalf("%+v %v", defaults, err)
 	}
+	legacy, _ := json.Marshal(map[string]any{"Storage": defaults.Storage, "IdleSeconds": int64(90)})
+	if err = db.SetSetting(resourceSettingsKey, string(legacy)); err != nil {
+		t.Fatal(err)
+	}
+	loadedLegacy, err := loadResourceSettings(db)
+	if err != nil || loadedLegacy.QuerySeconds != defaults.QuerySeconds || loadedLegacy.IdleSeconds != 90 {
+		t.Fatalf("legacy settings: %+v %v", loadedLegacy, err)
+	}
 	var e resourceEditor
 	e.load(defaults)
 	e.storage = "250"

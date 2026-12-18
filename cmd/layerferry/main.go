@@ -36,6 +36,7 @@ type model struct {
 	transfer                                                  transferPage
 	syncPage                                                  syncPage
 	dataDir, imageDir, imageDirInput, settingsStatus, logText string
+	queryTimeout                                              time.Duration
 	appLog                                                    *applog.Log
 	editor                                                    registryEditor
 	registryFilter                                            string
@@ -184,7 +185,7 @@ func main() {
 	defer appLog.Close()
 	appLog.Logger.Info("app_start", "version", version)
 	var inv app.Invalidator
-	m := &model{page: "远程仓库", name: "Docker Hub", address: "https://registry-1.docker.io", provider: registry.ProviderHub, namespace: "library", status: "就绪", store: s, invalidator: &inv}
+	m := &model{page: "远程仓库", name: "Docker Hub", address: "https://registry-1.docker.io", provider: registry.ProviderHub, namespace: "library", status: "就绪", store: s, invalidator: &inv, queryTimeout: time.Duration(resources.QuerySeconds) * time.Second}
 	m.language = lang
 	m.images = images
 	m.resourceEditor.load(resources)

@@ -348,6 +348,7 @@ func scanTar(ctx context.Context, filename string) (map[string]int64, error) {
 	defer f.Close()
 	tr := tar.NewReader(contextReader{ctx, f})
 	entries := map[string]int64{}
+	var logicalBytes int64
 	for i := 0; ; i++ {
 		h, err := tr.Next()
 		if err == io.EOF {
@@ -359,26 +360,43 @@ func scanTar(ctx context.Context, filename string) (map[string]int64, error) {
 		if i >= MaxArchiveEntries {
 			return nil, errors.New("归档文件数量过多")
 		}
-		n := strings.TrimSuffix(h.Name, "/")
-		if n == "" || strings.ContainsAny(n, "\\\x00") || !safeTarColon(n) || path.IsAbs(n) || path.Clean(n) != n || n == ".." || strings.HasPrefix(n, "../") {
-			return nil, fmt.Errorf("不安全的 TAR 路径: %q", h.Name)
+		for k := range h.PAXRecords {
+			if strings.HasPrefix(k, "GNU.sparse.") {
+				return nil, errors.New("不支持稀疏 TAR 条目")
+			}
 		}
 		if h.Typeflag == tar.TypeDir {
+			n := strings.TrimSuffix(h.Name, "/")
+			if n == "" || strings.ContainsAny(n, "\\\x00") || !safeTarColon(n) || path.IsAbs(n) || path.Clean(n) != n || n == ".." || strings.HasPrefix(n, "../") {
+				return nil, fmt.Errorf("不安全的 TAR 路径: %q", h.Name)
+			}
 			continue
 		}
 		if h.Typeflag != tar.TypeReg && h.Typeflag != tar.TypeRegA {
 			return nil, errors.New("归档包含不支持的链接或特殊文件")
 		}
+		n := h.Name
+		if n == "" || n == "." || strings.HasSuffix(n, "/") || strings.ContainsAny(n, "\\\x00") || !safeTarColon(n) || path.IsAbs(n) || path.Clean(n) != n || n == ".." || strings.HasPrefix(n, "../") {
+			return nil, fmt.Errorf("不安全的 TAR 路径: %q", h.Name)
+		}
 		if _, ok := entries[n]; ok {
 			return nil, fmt.Errorf("归档包含重复文件: %s", n)
+		}
+		if h.Size < 0 || h.Size > MaxArchiveBytes-logicalBytes {
+			return nil, errors.New("归档内容超过大小限制")
 		}
 		entries[n] = h.Size
 		if (n == "manifest.json" || n == "index.json" || n == "oci-layout") && h.Size > maxManifest {
 			return nil, errors.New("归档元数据过大")
 		}
-		if _, err = io.Copy(io.Discard, tr); err != nil {
+		copied, err := io.Copy(io.Discard, io.LimitReader(tr, MaxArchiveBytes-logicalBytes+1))
+		if err != nil {
 			return nil, err
 		}
+		if copied > MaxArchiveBytes-logicalBytes || copied != h.Size {
+			return nil, errors.New("归档内容超过大小限制")
+		}
+		logicalBytes += copied
 	}
 	return entries, nil
 }

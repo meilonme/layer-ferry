@@ -76,7 +76,7 @@ func TestHubCatalog(t *testing.T) {
 			t.Error("missing server-side name filter")
 		}
 		if r.URL.Query().Get("page") == "1" {
-			w.Write([]byte(`{"results":[{"name":"nginx","namespace":"library"}],"next":"https://untrusted.invalid/anything"}`))
+			w.Write([]byte(`{"results":[{"name":"nginx","namespace":"library"}],"next":"https://hub.docker.com/v2/namespaces/library/repositories?page=2&page_size=30&name=ngin"}`))
 		} else {
 			w.Write([]byte(`{"results":[{"name":"redis","namespace":"library"}],"next":null}`))
 		}
@@ -98,6 +98,28 @@ func TestHubCatalog(t *testing.T) {
 	got, err := c.BrowseCatalog(context.Background(), CatalogOptions{Provider: ProviderHub, Namespace: "library", NameFilter: "ngin"}, Credentials{Username: "user", Password: "secret"})
 	if err != nil || !reflect.DeepEqual(got, []string{"library/nginx", "library/redis"}) {
 		t.Fatalf("%v %v", got, err)
+	}
+}
+func TestHubRejectsCrossOriginNext(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"results":[],"next":"https://untrusted.invalid/anything"}`))
+	}))
+	defer srv.Close()
+	c, err := NewClient("https://registry-1.docker.io", Credentials{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.base = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		if r.URL.Host != "hub.docker.com" {
+			t.Fatalf("unexpected host: %s", r.URL.Host)
+		}
+		req := r.Clone(r.Context())
+		req.URL.Scheme = "http"
+		req.URL.Host = srv.Listener.Addr().String()
+		return http.DefaultTransport.RoundTrip(req)
+	})
+	if _, err = c.BrowseCatalog(context.Background(), CatalogOptions{Provider: ProviderHub, Namespace: "library"}, Credentials{}); err == nil {
+		t.Fatal("cross-origin next URL accepted")
 	}
 }
 func TestCustomCA(t *testing.T) {

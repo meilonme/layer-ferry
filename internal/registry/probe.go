@@ -32,6 +32,7 @@ func Endpoint(address string) (*url.URL, error) {
 	if (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" || u.User != nil || (u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" {
 		return nil, errors.New("仓库地址必须是 HTTP(S) origin，不包含路径、凭据、查询或片段")
 	}
+	u.Host = strings.ToLower(u.Host)
 	u.Path = "/v2/"
 	u.RawPath = ""
 	return u, nil

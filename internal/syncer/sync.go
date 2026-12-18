@@ -248,6 +248,20 @@ func Build(ctx context.Context, c Config, src, dst *registry.Client, opts regist
 	return plan, nil
 }
 
+func validSHA256Digest(s string) bool {
+	hex, ok := strings.CutPrefix(s, "sha256:")
+	if !ok || len(hex) != 64 {
+		return false
+	}
+	for i := 0; i < len(hex); i++ {
+		c := hex[i]
+		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')) {
+			return false
+		}
+	}
+	return true
+}
+
 // Execute only uses the previewed source digest. A changed target is rejected,
 // even with overwrite, unless it already equals the desired digest.
 func Execute(ctx context.Context, plan Plan, src, dst *registry.Client, local *store.Store, progress func(int, int, Entry, int64, int64), completed func(Result)) ([]Result, error) {
@@ -256,6 +270,37 @@ func Execute(ctx context.Context, plan Plan, src, dst *registry.Client, local *s
 	}
 	if len(plan.Entries) == 0 || len(plan.Entries) > MaxItems {
 		return nil, errors.New("无效同步计划")
+	}
+	seenTargets := map[string]bool{}
+	for _, e := range plan.Entries {
+		targetKey := registry.NormalizeRepository(plan.Config.TargetAddress, e.TargetRepo) + ":" + strings.TrimSpace(e.TargetTag)
+		if seenTargets[targetKey] {
+			return nil, fmt.Errorf("同步计划包含重复目标: %s", targetKey)
+		}
+		seenTargets[targetKey] = true
+		switch e.Action {
+		case "conflict", "skip":
+		case "same":
+			if !validSHA256Digest(e.Digest) {
+				return nil, errors.New("同步计划缺少有效的 SHA256 Digest")
+			}
+		case "copy":
+			if !validSHA256Digest(e.Digest) {
+				return nil, errors.New("同步计划缺少有效的 SHA256 Digest")
+			}
+			if e.TargetDigest != "" {
+				return nil, errors.New("复制动作不允许覆盖已有目标")
+			}
+		case "overwrite":
+			if plan.Config.Policy != Overwrite {
+				return nil, errors.New("当前冲突策略不允许覆盖目标 Tag")
+			}
+			if !validSHA256Digest(e.Digest) || !validSHA256Digest(e.TargetDigest) {
+				return nil, errors.New("覆盖动作缺少有效的 SHA256 Digest")
+			}
+		default:
+			return nil, errors.New("无效同步动作")
+		}
 	}
 	results := []Result{}
 	failures := 0

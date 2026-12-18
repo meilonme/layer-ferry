@@ -12,7 +12,7 @@ import (
 	"github.com/vivaui/viva/ui"
 )
 
-var version = "1.0.0"
+var version = "1.0.1"
 
 // Changing the image directory is a selection, not a migration.
 func validateImageDir(dataDir, input string) (string, error) {

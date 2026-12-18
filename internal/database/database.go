@@ -2,6 +2,7 @@ package database
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
 	"layerferry/internal/registry"
 	_ "modernc.org/sqlite"
@@ -95,6 +96,7 @@ func (s *Store) AddConfig(r Registry) error {
 		return err
 	}
 	u.Path = ""
+	canonical := u.String()
 	r.TrustedOrigins, err = registry.NormalizeTrustedOrigins(r.TrustedOrigins)
 	if err != nil {
 		return err
@@ -103,7 +105,7 @@ func (s *Store) AddConfig(r Registry) error {
 		return fmt.Errorf("HTTP 仓库不能配置可信认证服务")
 	}
 	if r.ID != 0 {
-		res, err := s.db.Exec("UPDATE registries SET name=?,provider=?,api_address=?,namespace=?,ca_file=?,trusted_origins=? WHERE id=? AND address=?", name, r.Provider, r.APIAddress, r.Namespace, r.CAFile, r.TrustedOrigins, r.ID, u.String())
+		res, err := s.db.Exec("UPDATE registries SET name=?,address=?,provider=?,api_address=?,namespace=?,ca_file=?,trusted_origins=? WHERE id=? AND LOWER(address)=LOWER(?)", name, canonical, r.Provider, r.APIAddress, r.Namespace, r.CAFile, r.TrustedOrigins, r.ID, canonical)
 		if err != nil {
 			return err
 		}
@@ -116,7 +118,13 @@ func (s *Store) AddConfig(r Registry) error {
 		}
 		return nil
 	}
-	_, err = s.db.Exec("INSERT INTO registries(name,address,provider,api_address,namespace,ca_file,trusted_origins) VALUES(?,?,?,?,?,?,?)", name, u.String(), r.Provider, r.APIAddress, r.Namespace, r.CAFile, r.TrustedOrigins)
+	var existing int
+	if err := s.db.QueryRow("SELECT 1 FROM registries WHERE LOWER(address)=LOWER(?) LIMIT 1", canonical).Scan(&existing); err == nil {
+		return fmt.Errorf("仓库地址已存在: %s", canonical)
+	} else if !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	_, err = s.db.Exec("INSERT INTO registries(name,address,provider,api_address,namespace,ca_file,trusted_origins) VALUES(?,?,?,?,?,?,?)", name, canonical, r.Provider, r.APIAddress, r.Namespace, r.CAFile, r.TrustedOrigins)
 	return err
 }
 func (s *Store) List() ([]Registry, error) {

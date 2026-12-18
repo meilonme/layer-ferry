@@ -17,12 +17,13 @@ import (
 const resourceSettingsKey = "resource_limits_v1"
 
 type resourceSettings struct {
-	Storage     store.Limits
-	IdleSeconds int64
+	Storage      store.Limits
+	IdleSeconds  int64
+	QuerySeconds int64
 }
 
 func defaultResourceSettings() resourceSettings {
-	return resourceSettings{Storage: store.DefaultLimits(), IdleSeconds: int64(registry.DefaultBodyIdleTimeout / time.Second)}
+	return resourceSettings{Storage: store.DefaultLimits(), IdleSeconds: int64(registry.DefaultBodyIdleTimeout / time.Second), QuerySeconds: 45}
 }
 func (r resourceSettings) validate() error {
 	if err := r.Storage.Validate(); err != nil {
@@ -30,6 +31,9 @@ func (r resourceSettings) validate() error {
 	}
 	if r.IdleSeconds < 1 || r.IdleSeconds > 3600 {
 		return errors.New("网络读取空闲超时必须为 1–3600 秒")
+	}
+	if r.QuerySeconds < 5 || r.QuerySeconds > 3600 {
+		return errors.New("远程查询超时必须为 5–3600 秒")
 	}
 	return nil
 }
@@ -48,9 +52,9 @@ func loadResourceSettings(db *database.Store) (resourceSettings, error) {
 }
 
 type resourceEditor struct {
-	initialized               bool
-	storage, pull, free, idle string
-	status, usage             string
+	initialized                      bool
+	storage, pull, free, idle, query string
+	status, usage                    string
 }
 
 func (e *resourceEditor) load(r resourceSettings) {
@@ -58,10 +62,11 @@ func (e *resourceEditor) load(r resourceSettings) {
 	e.pull = strconv.FormatInt(r.Storage.MaxPullBytes/store.GiB, 10)
 	e.free = strconv.FormatInt(r.Storage.MinFreeBytes/store.GiB, 10)
 	e.idle = strconv.FormatInt(r.IdleSeconds, 10)
+	e.query = strconv.FormatInt(r.QuerySeconds, 10)
 	e.initialized = true
 }
 func (e *resourceEditor) parse() (resourceSettings, error) {
-	r := resourceSettings{}
+	r := defaultResourceSettings()
 	vals := []string{e.storage, e.pull, e.free}
 	fields := []string{"镜像存储上限", "单次拉取上限", "磁盘保留空间"}
 	out := []*int64{&r.Storage.MaxStorageBytes, &r.Storage.MaxPullBytes, &r.Storage.MinFreeBytes}
@@ -77,6 +82,11 @@ func (e *resourceEditor) parse() (resourceSettings, error) {
 		return r, errors.New("请输入有效的网络空闲超时秒数")
 	}
 	r.IdleSeconds = n
+	n, err = strconv.ParseInt(strings.TrimSpace(e.query), 10, 64)
+	if err != nil {
+		return r, errors.New("请输入有效的远程查询超时秒数")
+	}
+	r.QuerySeconds = n
 	return r, r.validate()
 }
 func (m *model) resourceView(c ui.C) {
@@ -94,6 +104,7 @@ func (m *model) resourceView(c ui.C) {
 			{"单次拉取上限 (GiB)", "限制单次镜像拉取占用的空间。", &e.pull, "20"},
 			{"磁盘保留空间 (GiB)", "为系统和其他应用保留可用磁盘空间。", &e.free, "2"},
 			{"读取空闲超时 (秒)", "网络连续未收到响应数据时的超时限制。", &e.idle, "60"},
+			{"远程查询超时 (秒)", "目录、Tag 和镜像详情等远程查询的单次超时。", &e.query, "45"},
 		} {
 			if i > 0 {
 				ui.Divider(c)
@@ -112,12 +123,16 @@ func (m *model) resourceView(c ui.C) {
 						b, err = json.Marshal(r)
 						if err == nil {
 							err = m.store.SetSetting(resourceSettingsKey, string(b))
+							if err == nil {
+								m.queryTimeout = time.Duration(r.QuerySeconds) * time.Second
+								_ = registry.SetBodyIdleTimeout(time.Duration(r.IdleSeconds) * time.Second)
+							}
 						}
 					}
 					if err != nil {
 						e.status = err.Error()
 					} else {
-						e.status = "保存成功，下次启动生效；不会自动清理已有镜像。"
+						e.status = "保存成功，远程查询和网络空闲超时立即生效；容量限制下次启动生效。"
 					}
 				}
 				if ui.Button(c, L("恢复保护默认值")).Outline().Clicked() {

@@ -9,7 +9,6 @@ import (
 	"net/url"
 	"sort"
 	"strings"
-	"time"
 )
 
 type imageQuery struct {
@@ -136,6 +135,18 @@ func matchSearchMount(q imageQuery, current string, mounts []database.Registry) 
 	}
 	return database.Registry{}, false, errors.New("未匹配到已挂载仓库，请先添加仓库")
 }
+func filterMatches(items []string, query string) []string {
+	q := strings.ToLower(query)
+	out := []string{}
+	seen := map[string]bool{}
+	for _, item := range items {
+		if !seen[item] && strings.Contains(strings.ToLower(item), q) {
+			seen[item] = true
+			out = append(out, item)
+		}
+	}
+	return out
+}
 func fuzzyMatches(items []string, query string) []string {
 	q := strings.ToLower(query)
 	out := []string{}
@@ -211,16 +222,7 @@ func searchImages(ctx context.Context, api searchAPI, address string, opts regis
 			opts.NameFilter = path
 		}
 	}
-	catalogCtx := ctx
-	var cancel context.CancelFunc
-	if q.Path != "" {
-		catalogCtx, cancel = context.WithTimeout(ctx, 12*time.Second)
-		defer cancel()
-	}
-	catalog, catalogErr := api.BrowseCatalog(catalogCtx, opts, cred)
-	if cancel != nil {
-		cancel()
-	}
+	catalog, catalogErr := api.BrowseCatalog(ctx, opts, cred)
 	if ctx.Err() != nil {
 		return out, ctx.Err()
 	}

@@ -10,7 +10,7 @@ Move images. Bridge registries.
 
 ## 直接运行
 
-将 Windows AMD64 1.0.0 便携包完整解压至可写目录，双击 LayerFerry.exe。无需 Docker、Go 或安装程序。生产迁移前请先在测试仓库验证；升级软件前请退出程序并备份数据目录。
+将 Windows AMD64 1.0.1 便携包完整解压至可写目录，双击 LayerFerry.exe。无需 Docker、Go 或安装程序。生产迁移前请先在测试仓库验证；升级软件前请退出程序并备份数据目录。
 
 ## 开发
 
@@ -101,7 +101,7 @@ Registry 下载采用按 Digest 命名的 .resume- 临时文件。网络中断�
 
 ## 版本打包
 
-执行 powershell -ExecutionPolicy Bypass -File scripts/release.ps1 -Version 1.0.0，生成 build/LayerFerry.exe、build/LayerFerry.ico、对应 ZIP 和 ZIP 的 .sha256 文件。构建脚本通过 Viva winres 为 EXE 添加九尺寸 ICO 和 PE 文件版本/产品版本资源，并核对发布版本。运行时窗口也使用相同的三层镜像叠层品牌图案。无需资源编译器或额外 SDK。包中不包含本机数据目录、数据库、日志或 Go 工具链；未进行代码签名。
+执行 powershell -ExecutionPolicy Bypass -File scripts/release.ps1 -Version 1.0.1，生成 build/LayerFerry.exe、build/LayerFerry.ico、对应 ZIP 和 ZIP 的 .sha256 文件。构建脚本通过 Viva winres 为 EXE 添加九尺寸 ICO 和 PE 文件版本/产品版本资源，并核对发布版本。运行时窗口也使用相同的三层镜像叠层品牌图案。无需资源编译器或额外 SDK。包中不包含本机数据目录、数据库、日志或 Go 工具链；未进行代码签名。
 
 详见 [开发路线](roadmap.md)。
 

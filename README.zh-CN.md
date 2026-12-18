@@ -8,7 +8,7 @@ LayerFerry 是一款独立的 Windows Docker / OCI 容器镜像管理工具，�
 
 ![LayerFerry 深色主题仓库管理界面](docs/screenshots/zh-CN/registry.png)
 
-**Windows AMD64 · 绿色便携 · Go + Viva 原生 GUI · v1.0.0**
+**Windows AMD64 · 绿色便携 · Go + Viva 原生 GUI · v1.0.1**
 
 [快速开始](#快速开始) · [功能特性](#功能特性) · [界面截图](#界面截图) · [GUI 框架](#gui-框架) · [源码构建](#源码构建) · [当前限制](#当前限制)
 
@@ -139,8 +139,8 @@ library/nginx:1.28 => mirror/nginx:stable
 GitHub Actions 在 `main` 分支推送、Pull Request 及手动运行时自动编译和测试 Windows AMD64 包。发布版本时，在目标提交上创建版本 Tag 并推送：
 
 ```bash
-git tag -a v1.0.0 -m "LayerFerry v1.0.0"
-git push origin v1.0.0
+git tag -a v1.0.1 -m "LayerFerry v1.0.1"
+git push origin v1.0.1
 ```
 
 后续发布请使用尚未使用的新版本号。工作流校验 Tag，使用 Go 1.27.5 构建，执行测试和 Go Vet，校验便携 ZIP，然后将 ZIP 及 `.sha256` 文件自动发布到 [GitHub Releases](https://github.com/meilonme/layer-ferry/releases)。带预发布后缀的版本自动标记为预发布，正式版本正常发布。普通分支构建仅生成 Actions 构建产物，不覆盖已有 Release。
@@ -171,7 +171,7 @@ powershell -ExecutionPolicy Bypass -File scripts/build.ps1
 生成带版本号及 SHA-256 校验值的便携 ZIP：
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts/release.ps1 -Version 1.0.0
+powershell -ExecutionPolicy Bypass -File scripts/release.ps1 -Version 1.0.1
 ```
 
 回归测试及依赖漏洞检查：

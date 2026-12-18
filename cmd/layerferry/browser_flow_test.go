@@ -2,15 +2,18 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"layerferry/internal/brand"
 	"layerferry/internal/database"
 	"layerferry/internal/registry"
 	"layerferry/internal/store"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -157,6 +160,9 @@ func TestRemoteBrowserFlow(t *testing.T) {
 	if got := sess.Driver().Clipboard(); got != b.selectedReference() {
 		t.Fatalf("clipboard %q", got)
 	}
+	if b.result != "" {
+		t.Fatalf("unexpected copy info message: %q", b.result)
+	}
 	if err = sess.ClickLabel("1.31-alpine"); err != nil {
 		t.Fatal(err)
 	}
@@ -216,6 +222,9 @@ func TestRemoteBrowserFlow(t *testing.T) {
 	if err = sess.ClickLabel("拉取到本地"); err != nil {
 		t.Fatal(err)
 	}
+	if b.result != "" {
+		t.Fatalf("unexpected pull info message: %q", b.result)
+	}
 	wait(func() bool { return m.tasks.ActiveCount() == 0 && len(m.localItems) == 1 })
 	local := m.localItems[0]
 	if store.Ref(local) != host+"/team/nginx:1.31-alpine" || local.Digest != root {
@@ -234,5 +243,228 @@ func TestRemoteBrowserFlow(t *testing.T) {
 	}
 	if b.busy || b.canPull() || !strings.Contains(b.result, "未匹配") {
 		t.Fatalf("unknown address accepted: %s", b.result)
+	}
+	if err = sess.Frame(); err != nil {
+		t.Fatal(err)
+	}
+	var listHeaderY, alertY, detailY float32
+	var foundListHeader, foundAlert, foundDetail bool
+	for _, label := range sess.Driver().Snapshot().Labels {
+		switch {
+		case strings.HasPrefix(label.Value, "镜像仓库（"):
+			foundListHeader, listHeaderY = true, label.Bounds.Y
+		case strings.Contains(label.Value, "未匹配"):
+			foundAlert, alertY = true, label.Bounds.Y
+		case label.Value == "选择镜像及 Tag 后自动加载详情。":
+			foundDetail, detailY = true, label.Bounds.Y
+		}
+	}
+	if !foundListHeader || !foundAlert || !foundDetail {
+		t.Fatalf("missing layout labels: list=%v alert=%v detail=%v", foundListHeader, foundAlert, foundDetail)
+	}
+	if !(listHeaderY < alertY && alertY < detailY) {
+		t.Fatalf("alert not positioned above details panel: listY=%v alertY=%v detailY=%v", listHeaderY, alertY, detailY)
+	}
+}
+
+func TestRemoteBrowserPaginationSilent(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v2/":
+			w.WriteHeader(http.StatusOK)
+		case "/v2/_catalog":
+			w.Header().Set("Content-Type", "application/json")
+			if r.URL.Query().Get("last") == "" {
+				w.Header().Set("Link", `</v2/_catalog?last=team/app-1&n=2>; rel="next"`)
+				_, _ = w.Write([]byte(`{"repositories":["team/app-0","team/app-1"]}`))
+				return
+			}
+			_, _ = w.Write([]byte(`{"repositories":["team/app-2","team/app-3"]}`))
+		case "/v2/team/app-0/tags/list":
+			w.Header().Set("Content-Type", "application/json")
+			if r.URL.Query().Get("last") == "" {
+				w.Header().Set("Link", `</v2/team/app-0/tags/list?last=v1&n=2>; rel="next"`)
+				_, _ = w.Write([]byte(`{"name":"team/app-0","tags":["v0","v1"]}`))
+				return
+			}
+			_, _ = w.Write([]byte(`{"name":"team/app-0","tags":["v2","v3"]}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	dir := t.TempDir()
+	db, err := database.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if err = db.AddConfig(database.Registry{Name: "Paged registry", Address: srv.URL, Provider: registry.ProviderV2}); err != nil {
+		t.Fatal(err)
+	}
+	var inv app.Invalidator
+	m := &model{page: "远程镜像", store: db, invalidator: &inv, language: languageChinese}
+	m.refresh()
+	m.browser = newMountedBrowser(m.registries[0])
+	theme := darkAppearance()
+	page := ui.NewPage(ui.PageConfig{View: m.view, Theme: &theme, EllipsisTooltips: true})
+	sess, err := headless.Open(ui.Configure(page, app.Config{Title: "Paged Browser", Width: 1280, Height: 850, Invalidator: &inv}), nil, headless.Options{Scale: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sess.Close()
+	defer func() {
+		if m.browser.cancel != nil {
+			m.browser.cancel()
+		}
+	}()
+	assertNoPaginationStatus := func() {
+		t.Helper()
+		for _, label := range sess.Driver().Snapshot().Labels {
+			if strings.Contains(label.Value, "滚动加载更多") || strings.Contains(label.Value, "已加载 ") || strings.Contains(label.Value, "正在加载更多") || strings.Contains(label.Value, "查询中") {
+				t.Fatalf("unexpected transient status label: %q", label.Value)
+			}
+		}
+	}
+	wait := func(done func() bool) {
+		t.Helper()
+		deadline := time.Now().Add(8 * time.Second)
+		for {
+			if err := sess.Frame(); err != nil {
+				t.Fatal(err)
+			}
+			assertNoPaginationStatus()
+			if done() {
+				return
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("timeout: repos=%d tags=%d result=%q", len(m.browser.repos), len(m.browser.tags), m.browser.result)
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}
+	if err = sess.Frame(); err != nil {
+		t.Fatal(err)
+	}
+	if err = sess.ClickLabel("查询镜像"); err != nil {
+		t.Fatal(err)
+	}
+	wait(func() bool { return !m.browser.busy && m.browser.repoDone && len(m.browser.repos) == 4 })
+	if m.browser.result != "" {
+		t.Fatalf("unexpected repo pagination status: %q", m.browser.result)
+	}
+	if err = sess.ClickLabel("team/app-0"); err != nil {
+		t.Fatal(err)
+	}
+	wait(func() bool { return !m.browser.busy && m.browser.tagDone && len(m.browser.tags) == 4 })
+	if m.browser.result != "" {
+		t.Fatalf("unexpected tag pagination status: %q", m.browser.result)
+	}
+}
+
+func TestRemoteBrowserInitialSearchLoadsSinglePage(t *testing.T) {
+	var catalogCalls, tagCalls atomic.Int32
+	pageItems := func(prefix string, start, count int) []string {
+		out := make([]string, count)
+		for i := range count {
+			out[i] = fmt.Sprintf("%s-%03d", prefix, start+i)
+		}
+		return out
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v2/":
+			w.WriteHeader(http.StatusOK)
+		case "/v2/_catalog":
+			n := catalogCalls.Add(1)
+			w.Header().Set("Content-Type", "application/json")
+			if n == 1 {
+				w.Header().Set("Link", `</v2/_catalog?last=team/app-029&n=30>; rel="next"`)
+				_ = json.NewEncoder(w).Encode(map[string]any{"repositories": pageItems("team/app", 0, 30)})
+				return
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"repositories": pageItems("team/app", 30, 30)})
+		case "/v2/team/app-000/tags/list":
+			n := tagCalls.Add(1)
+			w.Header().Set("Content-Type", "application/json")
+			if n == 1 {
+				w.Header().Set("Link", `</v2/team/app-000/tags/list?last=v-029&n=30>; rel="next"`)
+				_ = json.NewEncoder(w).Encode(map[string]any{"name": "team/app-000", "tags": pageItems("v", 0, 30)})
+				return
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"name": "team/app-000", "tags": pageItems("v", 30, 30)})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	db, err := database.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if err = db.AddConfig(database.Registry{Name: "Large registry", Address: srv.URL, Provider: registry.ProviderV2}); err != nil {
+		t.Fatal(err)
+	}
+	var inv app.Invalidator
+	m := &model{page: "远程镜像", store: db, invalidator: &inv, language: languageChinese}
+	m.refresh()
+	m.browser = newMountedBrowser(m.registries[0])
+	theme := darkAppearance()
+	page := ui.NewPage(ui.PageConfig{View: m.view, Theme: &theme, EllipsisTooltips: true})
+	sess, err := headless.Open(ui.Configure(page, app.Config{Title: "Single Page Browser", Width: 1280, Height: 850, Invalidator: &inv}), nil, headless.Options{Scale: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sess.Close()
+	defer func() {
+		if m.browser.cancel != nil {
+			m.browser.cancel()
+		}
+	}()
+	wait := func(done func() bool) {
+		t.Helper()
+		deadline := time.Now().Add(8 * time.Second)
+		for {
+			if err := sess.Frame(); err != nil {
+				t.Fatal(err)
+			}
+			if done() {
+				return
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("timeout: repos=%d tags=%d busy=%v", len(m.browser.repos), len(m.browser.tags), m.browser.busy)
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}
+	if err = sess.Frame(); err != nil {
+		t.Fatal(err)
+	}
+	if err = sess.ClickLabel("查询镜像"); err != nil {
+		t.Fatal(err)
+	}
+	wait(func() bool { return !m.browser.busy && len(m.browser.repos) >= 30 })
+	for range 10 {
+		if err = sess.Frame(); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if len(m.browser.repos) != 30 || m.browser.repoDone || catalogCalls.Load() != 1 {
+		t.Fatalf("initial search loaded too many pages: repos=%d done=%v calls=%d", len(m.browser.repos), m.browser.repoDone, catalogCalls.Load())
+	}
+	if err = sess.ClickLabel("team/app-000"); err != nil {
+		t.Fatal(err)
+	}
+	wait(func() bool { return !m.browser.busy && len(m.browser.tags) >= 30 })
+	for range 10 {
+		if err = sess.Frame(); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if len(m.browser.tags) != 30 || m.browser.tagDone || tagCalls.Load() != 1 {
+		t.Fatalf("initial tag load fetched too many pages: tags=%d done=%v calls=%d", len(m.browser.tags), m.browser.tagDone, tagCalls.Load())
 	}
 }

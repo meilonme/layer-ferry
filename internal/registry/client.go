@@ -2,13 +2,16 @@ package registry
 
 import (
 	"context"
+	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
 	"fmt"
 	"github.com/google/go-containerregistry/pkg/authn"
 	"github.com/google/go-containerregistry/pkg/name"
+	v1 "github.com/google/go-containerregistry/pkg/v1"
 	"github.com/google/go-containerregistry/pkg/v1/remote"
+	"github.com/google/go-containerregistry/pkg/v1/types"
 	"io"
 	"net/http"
 	"net/url"
@@ -32,6 +35,130 @@ type Client struct {
 	auth      authn.Authenticator
 	base      http.RoundTripper
 	scheme    string
+}
+
+const (
+	BrowsePageSize         = 30
+	MaxBrowsePageItems     = 10_000
+	MaxBrowsePages         = 1_000
+	MaxBrowseItems         = 100_000
+	maxBrowseResponseBytes int64 = 8 << 20
+)
+
+type PagerLimits struct {
+	MaxPages int
+	MaxItems int
+}
+
+var errBrowseResponseTooLarge = errors.New("目录响应过大")
+
+type cappedResponseBody struct {
+	body  io.ReadCloser
+	read  int64
+	limit int64
+}
+
+func (b *cappedResponseBody) Read(p []byte) (int, error) {
+	if b.read >= b.limit {
+		return 0, errBrowseResponseTooLarge
+	}
+	if int64(len(p)) > b.limit-b.read {
+		p = p[:b.limit-b.read]
+	}
+	n, err := b.body.Read(p)
+	b.read += int64(n)
+	if b.read >= b.limit {
+		_ = b.body.Close()
+		return n, errBrowseResponseTooLarge
+	}
+	return n, err
+}
+
+func (b *cappedResponseBody) Close() error { return b.body.Close() }
+
+type cappedResponseTransport struct{ base http.RoundTripper }
+
+func (t cappedResponseTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	resp, err := t.base.RoundTrip(req)
+	if err != nil {
+		return nil, err
+	}
+	if resp.ContentLength > maxBrowseResponseBytes {
+		resp.Body.Close()
+		return nil, errBrowseResponseTooLarge
+	}
+	resp.Body = &cappedResponseBody{body: resp.Body, limit: maxBrowseResponseBytes + 1}
+	return resp, nil
+}
+
+type CatalogPage struct {
+	Repositories []string
+	Done         bool
+}
+
+type CatalogPager struct {
+	next        func(context.Context) (CatalogPage, error)
+	done        bool
+	limits      PagerLimits
+	pages, items int
+}
+
+func (p *CatalogPager) Next(ctx context.Context) (CatalogPage, error) {
+	if p == nil || p.done {
+		return CatalogPage{Done: true}, nil
+	}
+	if p.limits.MaxPages > 0 && p.pages >= p.limits.MaxPages {
+		return CatalogPage{}, errors.New("目录分页超过最大页数")
+	}
+	page, err := p.next(ctx)
+	if err != nil {
+		return CatalogPage{}, err
+	}
+	if len(page.Repositories) > MaxBrowsePageItems {
+		return CatalogPage{}, errors.New("目录单页项目数超过限制")
+	}
+	p.pages++
+	p.items += len(page.Repositories)
+	if p.limits.MaxItems > 0 && p.items > p.limits.MaxItems {
+		return CatalogPage{}, errors.New("目录浏览项目数超过限制")
+	}
+	p.done = page.Done
+	return page, nil
+}
+
+type TagPage struct {
+	Tags []string
+	Done bool
+}
+
+type TagPager struct {
+	next        func(context.Context) (TagPage, error)
+	done        bool
+	limits      PagerLimits
+	pages, items int
+}
+
+func (p *TagPager) Next(ctx context.Context) (TagPage, error) {
+	if p == nil || p.done {
+		return TagPage{Done: true}, nil
+	}
+	if p.limits.MaxPages > 0 && p.pages >= p.limits.MaxPages {
+		return TagPage{}, errors.New("Tag 分页超过最大页数")
+	}
+	page, err := p.next(ctx)
+	if err != nil {
+		return TagPage{}, err
+	}
+	if len(page.Tags) > MaxBrowsePageItems {
+		return TagPage{}, errors.New("Tag 单页项目数超过限制")
+	}
+	p.pages++
+	p.items += len(page.Tags)
+	if p.limits.MaxItems > 0 && p.items > p.limits.MaxItems {
+		return TagPage{}, errors.New("Tag 浏览项目数超过限制")
+	}
+	p.done = page.Done
+	return page, nil
 }
 
 // originTransport prevents the library's local-address HTTP fallback from
@@ -166,10 +293,29 @@ func NewClientWithOptions(address string, cred Credentials, config ClientOptions
 func (c *Client) options(ctx context.Context) []remote.Option {
 	return []remote.Option{remote.WithContext(ctx), remote.WithAuth(c.auth), remote.WithTransport(c.transport), remote.WithPageSize(100)}
 }
+
+func (c *Client) NewTagPager(ctx context.Context, repo string) (*TagPager, error) {
+	return c.NewTagPagerWithLimits(ctx, repo, PagerLimits{})
+}
+
+func (c *Client) NewTagPagerWithLimits(ctx context.Context, repo string, limits PagerLimits) (*TagPager, error) {
+	return c.newV2TagPager(ctx, repo, limits)
+}
 func (c *Client) Catalog(ctx context.Context) ([]string, error) {
-	repos, err := remote.Catalog(ctx, c.target, c.options(ctx)...)
+	pager, err := c.newV2CatalogPager(ctx, PagerLimits{})
 	if err != nil {
 		return nil, fmt.Errorf("镜像目录查询失败（仓库可能未开放 _catalog，可手动输入镜像名称）: %w", err)
+	}
+	var repos []string
+	for {
+		page, e := pager.Next(ctx)
+		if e != nil {
+			return nil, fmt.Errorf("镜像目录查询失败（仓库可能未开放 _catalog，可手动输入镜像名称）: %w", e)
+		}
+		repos = append(repos, page.Repositories...)
+		if page.Done {
+			break
+		}
 	}
 	sort.Strings(repos)
 	return repos, nil
@@ -194,13 +340,20 @@ func (c *Client) repository(repo string) (name.Repository, error) {
 	return parsed, nil
 }
 func (c *Client) Tags(ctx context.Context, repo string) ([]string, error) {
-	r, err := c.repository(repo)
-	if err != nil {
-		return nil, err
-	}
-	tags, err := remote.List(r, c.options(ctx)...)
+	pager, err := c.NewTagPager(ctx, repo)
 	if err != nil {
 		return nil, fmt.Errorf("Tag 查询失败: %w", err)
+	}
+	var tags []string
+	for {
+		page, e := pager.Next(ctx)
+		if e != nil {
+			return nil, fmt.Errorf("Tag 查询失败: %w", e)
+		}
+		tags = append(tags, page.Tags...)
+		if page.Done {
+			break
+		}
 	}
 	sort.Strings(tags)
 	return tags, nil
@@ -210,6 +363,21 @@ type ManifestInfo struct {
 	Digest, MediaType string
 	Size              int64
 	Raw               string
+}
+
+func verifyRemoteManifest(d *remote.Descriptor, expectedDigest string) (v1.Hash, error) {
+	if d.MediaType == types.DockerManifestSchema1 || d.MediaType == types.DockerManifestSchema1Signed {
+		return v1.Hash{}, errors.New("不支持旧版 Docker Schema 1 Manifest")
+	}
+	sum := sha256.Sum256(d.Manifest)
+	computed := v1.Hash{Algorithm: "sha256", Hex: fmt.Sprintf("%x", sum)}
+	if expectedDigest != "" && computed.String() != expectedDigest {
+		return v1.Hash{}, errors.New("requested manifest digest mismatch")
+	}
+	if d.Digest != (v1.Hash{}) && d.Digest != computed {
+		return v1.Hash{}, errors.New("manifest digest mismatch")
+	}
+	return computed, nil
 }
 
 func (c *Client) Manifest(ctx context.Context, repo, tag string) (ManifestInfo, error) {
@@ -229,5 +397,9 @@ func (c *Client) Manifest(ctx context.Context, repo, tag string) (ManifestInfo, 
 	if err != nil {
 		return ManifestInfo{}, err
 	}
-	return ManifestInfo{Digest: d.Digest.String(), MediaType: string(d.MediaType), Size: d.Size, Raw: string(d.Manifest)}, nil
+	computed, err := verifyRemoteManifest(d, "")
+	if err != nil {
+		return ManifestInfo{}, err
+	}
+	return ManifestInfo{Digest: computed.String(), MediaType: string(d.MediaType), Size: int64(len(d.Manifest)), Raw: string(d.Manifest)}, nil
 }

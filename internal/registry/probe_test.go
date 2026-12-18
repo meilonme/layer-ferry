@@ -8,7 +8,13 @@ import (
 )
 
 func TestEndpoint(t *testing.T) {
-	for _, tc := range []struct{ in, want string }{{"example.com:5000", "https://example.com:5000/v2/"}, {"http://localhost:5000/", "http://localhost:5000/v2/"}, {"https://[::1]:5000", "https://[::1]:5000/v2/"}} {
+	for _, tc := range []struct{ in, want string }{
+		{"example.com:5000", "https://example.com:5000/v2/"},
+		{"HTTPS://Example.COM:5000", "https://example.com:5000/v2/"},
+		{"http://localhost:5000/", "http://localhost:5000/v2/"},
+		{"https://[2001:DB8::1]:5000", "https://[2001:db8::1]:5000/v2/"},
+		{"https://[::1]:5000", "https://[::1]:5000/v2/"},
+	} {
 		got, err := Endpoint(tc.in)
 		if err != nil || got.String() != tc.want {
 			t.Fatalf("%q: %v %v", tc.in, got, err)

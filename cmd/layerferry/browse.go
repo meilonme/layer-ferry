@@ -22,17 +22,27 @@ type browser struct {
 	mounted, showConnection                       bool
 	password                                      ui.Field
 	repos, tags                                   []string
+	repoPager                                     *registry.CatalogPager
+	tagPager                                      *registry.TagPager
+	repoDone, tagDone                             bool
+	repoScrollStale, tagScrollStale               bool
+	repoScrollReset, tagScrollReset               bool
 	query                                         imageQuery
 	result, selectedPath                          string
 	detail                                        registry.ManifestInfo
 	busy                                          bool
 	cancel                                        context.CancelFunc
+	generation                                    uint64
 }
 type browseResult struct {
 	search        searchResult
 	message, path string
 	info          registry.ManifestInfo
 	cred          registry.Credentials
+	repoPager     *registry.CatalogPager
+	tagPager      *registry.TagPager
+	repoDone      bool
+	tagDone       bool
 }
 
 func newMountedBrowser(r database.Registry) browser {
@@ -61,8 +71,21 @@ func (b *browser) displayName() string {
 	}
 	return name + " · " + providerLabel(provider) + " · " + address
 }
-func (b *browser) clearDetail()    { b.detail = registry.ManifestInfo{}; b.selectedPath = "" }
-func (b *browser) clearSelection() { b.repo = ""; b.tag = ""; b.tags = nil; b.clearDetail() }
+func (b *browser) clearDetail() { b.detail = registry.ManifestInfo{}; b.selectedPath = "" }
+func (b *browser) clearSelection() {
+	b.repo, b.tag = "", ""
+	b.tags = nil
+	b.tagPager = nil
+	b.tagDone = true
+	b.tagScrollReset = true
+	b.tagScrollStale = true
+	b.clearDetail()
+}
+func (b *browser) clearPagination() {
+	b.repoPager = nil
+	b.tagPager = nil
+	b.repoDone, b.tagDone = true, true
+}
 func (b *browser) canPull() bool {
 	return !b.busy && b.repo != "" && b.tag != "" && b.selectedPath != "" && b.detail.Digest != ""
 }
@@ -73,6 +96,7 @@ func (b *browser) search(m *model) {
 	q, err := parseImageQuery(b.keyword, m.registries)
 	b.clearSelection()
 	b.repos = nil
+	b.clearPagination()
 	if err != nil {
 		b.result = err.Error()
 		return
@@ -88,6 +112,8 @@ func (b *browser) search(m *model) {
 		b.keyword = keyword
 	}
 	b.query = q
+	b.repoScrollReset = true
+	b.repoScrollStale = true
 	b.run(m, "search")
 }
 func (b *browser) run(m *model, op string) {
@@ -101,6 +127,10 @@ func (b *browser) run(m *model, op string) {
 	options := registry.CatalogOptions{Provider: b.provider, APIAddress: b.apiAddress, Namespace: b.namespace}
 	if op == "tags" {
 		b.tags = nil
+		b.tagPager = nil
+		b.tagDone = false
+		b.tagScrollReset = true
+		b.tagScrollStale = true
 		b.tag = ""
 		tag = ""
 		b.clearDetail()
@@ -111,10 +141,17 @@ func (b *browser) run(m *model, op string) {
 	if op == "load-secret" || op == "delete-secret" || op == "save-secret" {
 		b.clearSelection()
 		b.repos = nil
+		b.clearPagination()
 	}
 	b.busy = true
-	b.result = "查询中..."
-	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+	b.result = ""
+	generation := b.generation + 1
+	b.generation = generation
+	timeout := m.queryTimeout
+	if timeout <= 0 {
+		timeout = 45 * time.Second
+	}
+	ctx, cancel := context.WithCancel(context.Background())
 	b.cancel = cancel
 	go func() {
 		defer cancel()
@@ -124,17 +161,13 @@ func (b *browser) run(m *model, op string) {
 		switch op {
 		case "save-secret":
 			err = credential.Save(addr, cred)
-			out.message = "凭据已保存至系统凭据管理器"
 		case "load-secret", "auto-load":
 			out.cred, err = credential.Load(addr)
-			out.message = "已加载保存的凭据"
 			if op == "auto-load" && errors.Is(err, app.ErrSecretNotFound) {
 				err = nil
-				out.message = "未保存凭据，可匿名浏览"
 			}
 		case "delete-secret":
 			err = credential.Delete(addr)
-			out.message = "已删除保存的凭据"
 		default:
 			// A mount owns its own saved credentials. Never inherit a previous mount's secret.
 			if mounted {
@@ -154,23 +187,142 @@ func (b *browser) run(m *model, op string) {
 			if err == nil {
 				switch op {
 				case "search":
-					out.search, err = searchImages(ctx, client, addr, options, cred, q)
-					out.message = out.search.Status
-					repo, tag = out.search.Repo, out.search.Tag
-				case "tags":
-					var tags []string
-					tags, err = client.Tags(ctx, repo)
-					if err == nil {
-						out.search.Tags, tag = selectTags(tags, q.Tag)
-						out.search.Tag = tag
+					out.repoDone = true
+					out.tagDone = true
+					exact := ""
+					if q.Path != "" {
+						exact = registry.NormalizeRepository(addr, q.Path)
 					}
-				}
-				if err == nil && repo != "" && tag != "" {
-					var src *registry.ImageSource
-					src, err = client.ImageSource(repo)
+					if registry.IsDockerHub(addr) {
+						options.Provider = registry.ProviderHub
+						options.APIAddress = ""
+						if options.Namespace == "" {
+							options.Namespace = "library"
+						}
+						if ns, path, ok := strings.Cut(exact, "/"); ok {
+							options.Namespace = ns
+							options.NameFilter = path
+						}
+					}
+					var catalogErr error
+					out.repoPager, catalogErr = client.NewCatalogPagerWithLimits(ctx, options, cred, registry.PagerLimits{MaxPages: registry.MaxBrowsePages, MaxItems: registry.MaxBrowseItems})
+					if catalogErr == nil {
+						var page registry.CatalogPage
+						pageCtx, pageCancel := context.WithTimeout(ctx, timeout)
+						page, catalogErr = out.repoPager.Next(pageCtx)
+						pageCancel()
+						if catalogErr == nil {
+							out.repoDone = page.Done
+							out.search.Repos = filterMatches(page.Repositories, q.Path)
+						} else {
+							out.repoPager = nil
+							out.repoDone = true
+						}
+					}
+					loadTags := func(targetRepo string) error {
+						var e error
+						out.tagPager, e = client.NewTagPagerWithLimits(ctx, targetRepo, registry.PagerLimits{MaxPages: registry.MaxBrowsePages, MaxItems: registry.MaxBrowseItems})
+						if e != nil {
+							out.tagPager = nil
+							out.tagDone = true
+							return e
+						}
+						pageCtx, pageCancel := context.WithTimeout(ctx, timeout)
+						page, e := out.tagPager.Next(pageCtx)
+						pageCancel()
+						if e != nil {
+							out.tagPager = nil
+							out.tagDone = true
+							return e
+						}
+						out.tagDone = page.Done
+						out.search.Tags, out.search.Tag = selectTags(page.Tags, q.Tag)
+						return nil
+					}
+					var directTagErr error
+					if q.Path != "" && !strings.HasSuffix(q.Path, "/") {
+						if e := loadTags(exact); e == nil {
+							out.search.Repo = exact
+							out.search.Repos = append([]string{exact}, removeString(out.search.Repos, exact)...)
+							repo = exact
+							tag = out.search.Tag
+						} else {
+							directTagErr = e
+							if len(out.search.Repos) == 1 {
+								repo = out.search.Repos[0]
+								if e = loadTags(repo); e != nil {
+									catalogErr = e
+									err = e
+								} else {
+									out.search.Repo = repo
+									tag = out.search.Tag
+								}
+							} else if catalogErr != nil {
+								err = catalogErr
+							} else if out.repoDone && len(out.search.Repos) == 0 && directTagErr != nil {
+								err = fmt.Errorf("未找到匹配镜像；直接查询失败: %w", directTagErr)
+							}
+						}
+					}
+					if catalogErr != nil && out.search.Repo == "" && q.Path == "" {
+						err = catalogErr
+					}
+					directTagLookup := false
+					if err == nil && out.search.Repo != "" && q.Tag != "" && out.search.Tag == "" && len(out.search.Tags) == 0 {
+						tag = q.Tag
+						directTagLookup = true
+					}
+					if err == nil && repo != "" && tag != "" {
+						var src *registry.ImageSource
+						src, err = client.ImageSource(repo)
+						if err == nil {
+							out.path = src.Reference(tag)
+							pageCtx, pageCancel := context.WithTimeout(ctx, timeout)
+							out.info, err = client.Manifest(pageCtx, repo, tag)
+							pageCancel()
+							if err == nil && directTagLookup {
+								out.search.Tag = tag
+								out.search.Tags = append([]string{tag}, removeString(out.search.Tags, tag)...)
+							}
+						}
+					}
+				case "tags":
+					out.tagDone = true
+					out.tagPager, err = client.NewTagPagerWithLimits(ctx, repo, registry.PagerLimits{MaxPages: registry.MaxBrowsePages, MaxItems: registry.MaxBrowseItems})
 					if err == nil {
-						out.path = src.Reference(tag)
-						out.info, err = client.Manifest(ctx, repo, tag)
+						var page registry.TagPage
+						pageCtx, pageCancel := context.WithTimeout(ctx, timeout)
+						page, err = out.tagPager.Next(pageCtx)
+						pageCancel()
+						if err != nil {
+							out.tagPager = nil
+							out.tagDone = true
+						} else {
+							out.tagDone = page.Done
+							out.search.Tags, tag = selectTags(page.Tags, q.Tag)
+							out.search.Tag = tag
+						}
+					}
+					if err == nil && repo != "" && tag != "" {
+						var src *registry.ImageSource
+						src, err = client.ImageSource(repo)
+						if err == nil {
+							out.path = src.Reference(tag)
+							pageCtx, pageCancel := context.WithTimeout(ctx, timeout)
+							out.info, err = client.Manifest(pageCtx, repo, tag)
+							pageCancel()
+						}
+					}
+				case "manifest":
+					if repo != "" && tag != "" {
+						var src *registry.ImageSource
+						src, err = client.ImageSource(repo)
+						if err == nil {
+							out.path = src.Reference(tag)
+							pageCtx, pageCancel := context.WithTimeout(ctx, timeout)
+							out.info, err = client.Manifest(pageCtx, repo, tag)
+							pageCancel()
+						}
 					}
 				}
 			}
@@ -182,6 +334,9 @@ func (b *browser) run(m *model, op string) {
 			out.message = err.Error()
 		}
 		m.invalidator.Post(func() {
+			if b.generation != generation {
+				return
+			}
 			b.busy = false
 			b.cancel = nil
 			b.result = out.message
@@ -189,10 +344,16 @@ func (b *browser) run(m *model, op string) {
 			case "search":
 				b.repos, b.tags = out.search.Repos, out.search.Tags
 				b.repo, b.tag = out.search.Repo, out.search.Tag
+				b.repoPager, b.tagPager = out.repoPager, out.tagPager
+				b.repoDone, b.tagDone = out.repoDone, out.tagDone
+				b.repoScrollReset, b.repoScrollStale = true, true
+				b.tagScrollReset, b.tagScrollStale = true, true
 				b.username = out.cred.Username
 				b.password.SetText(out.cred.Password)
 			case "tags":
 				b.tags, b.tag = out.search.Tags, out.search.Tag
+				b.tagPager, b.tagDone = out.tagPager, out.tagDone
+				b.tagScrollReset, b.tagScrollStale = true, true
 			case "load-secret", "auto-load":
 				if err == nil {
 					b.username = out.cred.Username
@@ -213,6 +374,102 @@ func (b *browser) run(m *model, op string) {
 		})
 	}()
 }
+
+func (m *model) browseTimeout() time.Duration {
+	if m.queryTimeout > 0 {
+		return m.queryTimeout
+	}
+	return 45 * time.Second
+}
+
+func (b *browser) loadMoreRepos(m *model) {
+	if b.busy || b.repoDone || b.repoPager == nil {
+		return
+	}
+	pager := b.repoPager
+	generation := b.generation + 1
+	b.generation = generation
+	ctx, cancel := context.WithTimeout(context.Background(), m.browseTimeout())
+	b.busy, b.cancel = true, cancel
+	go func() {
+		defer cancel()
+		page, err := pager.Next(ctx)
+		m.invalidator.Post(func() {
+			if b.generation != generation || b.repoPager != pager {
+				return
+			}
+			b.busy = false
+			b.cancel = nil
+			if err != nil {
+				b.repoDone = true
+				b.result = err.Error()
+				return
+			}
+			seen := map[string]bool{}
+			for _, repo := range b.repos {
+				seen[repo] = true
+			}
+			for _, repo := range filterMatches(page.Repositories, b.query.Path) {
+				if !seen[repo] {
+					b.repos = append(b.repos, repo)
+					seen[repo] = true
+				}
+			}
+			b.repoDone = page.Done
+			b.repoScrollStale = true
+			b.result = ""
+		})
+	}()
+}
+
+func (b *browser) loadMoreTags(m *model) {
+	if b.busy || b.tagDone || b.tagPager == nil || b.repo == "" {
+		return
+	}
+	pager := b.tagPager
+	repo := b.repo
+	generation := b.generation + 1
+	b.generation = generation
+	ctx, cancel := context.WithTimeout(context.Background(), m.browseTimeout())
+	b.busy, b.cancel = true, cancel
+	go func() {
+		defer cancel()
+		page, err := pager.Next(ctx)
+		m.invalidator.Post(func() {
+			if b.generation != generation || b.repo != repo || b.tagPager != pager {
+				return
+			}
+			b.busy = false
+			b.cancel = nil
+			if err != nil {
+				b.tagDone = true
+				b.result = err.Error()
+				return
+			}
+			if b.repo != repo || b.tagPager != pager {
+				return
+			}
+			seen := map[string]bool{}
+			for _, tag := range b.tags {
+				seen[tag] = true
+			}
+			tags := page.Tags
+			if b.query.Tag != "" {
+				tags = filterMatches(tags, b.query.Tag)
+			}
+			for _, tag := range tags {
+				if !seen[tag] {
+					b.tags = append(b.tags, tag)
+					seen[tag] = true
+				}
+			}
+			b.tagDone = page.Done
+			b.tagScrollStale = true
+			b.result = ""
+		})
+	}()
+}
+
 func (b *browser) selectedReference() string {
 	if b.selectedPath != "" {
 		return b.selectedPath
@@ -328,6 +585,7 @@ func (b *browser) view(c ui.C, m *model) {
 				b.provider, b.apiAddress, b.namespace = "", "", ""
 				b.password.SetText("")
 				b.repos, b.tags = nil, nil
+				b.clearPagination()
 				b.clearSelection()
 				b.result = ""
 			}
@@ -356,8 +614,10 @@ func (b *browser) view(c ui.C, m *model) {
 			after := []string{b.address, b.provider, b.apiAddress, b.namespace, b.caFile, b.trustedOrigins, b.username, b.password.Text()}
 			for i, v := range before {
 				if v != after[i] {
+					b.clearPagination()
 					b.clearSelection()
 					b.repos = nil
+					b.repoScrollReset, b.repoScrollStale = true, true
 					b.result = "连接配置已变更，请重新查询镜像"
 					break
 				}
@@ -391,26 +651,20 @@ func (b *browser) view(c ui.C, m *model) {
 			if err := app.SetClipboardText(b.selectedReference()); err != nil {
 				b.result = err.Error()
 			} else {
-				b.result = "已复制完整镜像路径"
+				b.result = ""
 			}
 		}
 		if ui.Button(c, L("拉取到本地")).Width(116).Disabled(!b.canPull() || m.editor.busy).Clicked() {
 			m.submitBrowserPull(b)
 		}
 	})
-	if b.result != "" {
-		ui.Paragraph(c, L(b.result), 2)
-	}
 	ui.Row(c).Grow(1).MinWidth(0).Gap(12).Children(func() {
 		// Divide available width in a fixed 60:40 ratio, independent of text length.
 		ui.Column(c).Basis(0).MinWidth(0).Grow(6).Gap(6).Children(func() {
 			ui.Text(c, L(fmt.Sprintf("镜像仓库（%d）", len(b.repos)))).Bold()
-			ui.Scroll(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
-				for i, r := range b.repos {
-					if i >= 500 {
-						ui.Text(c, L("仅展示前 500 项，请缩小搜索范围。")).Muted()
-						break
-					}
+			repoScroll := ui.Scroll(c.Key("browser-repositories-scroll")).Grow(1).MinWidth(0).Gap(4)
+			repoScroll.Children(func() {
+				for _, r := range b.repos {
 					if browserListButton(c.Key("repo-"+r), r, b.repo == r, b.busy || m.editor.busy) {
 						b.repo = r
 						b.run(m, "tags")
@@ -420,15 +674,26 @@ func (b *browser) view(c ui.C, m *model) {
 					ui.Text(c, L("输入镜像路径并查询。")).Muted()
 				}
 			})
+			state := repoScroll.ScrollState()
+			if b.repoScrollReset {
+				state.ScrollTo(0)
+				b.repoScrollReset = false
+				b.repoScrollStale = true
+			}
+			if b.repoScrollStale {
+				b.repoScrollStale = false
+				if !b.repoDone && b.repoPager != nil {
+					m.invalidator.Invalidate()
+				}
+			} else if !b.busy && !b.repoDone && b.repoPager != nil && state.Viewport > 0 && state.Content-state.Offset-state.Viewport < 120 {
+				b.loadMoreRepos(m)
+			}
 		})
 		ui.Column(c).Basis(0).MinWidth(0).Grow(4).Gap(6).Children(func() {
 			ui.Text(c, L(fmt.Sprintf("Tags（%d）", len(b.tags)))).Bold()
-			ui.Scroll(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
-				for i, t := range b.tags {
-					if i >= 500 {
-						ui.Text(c, L("仅展示前 500 项，请在搜索中追加 :Tag 关键字。")).Muted()
-						break
-					}
+			tagScroll := ui.Scroll(c.Key("browser-tags-scroll")).Grow(1).MinWidth(0).Gap(4)
+			tagScroll.Children(func() {
+				for _, t := range b.tags {
 					if browserListButton(c.Key("tag-"+t), t, b.tag == t, b.busy || m.editor.busy) {
 						b.tag = t
 						b.run(m, "manifest")
@@ -438,9 +703,26 @@ func (b *browser) view(c ui.C, m *model) {
 					ui.Text(c, L("选择镜像后显示匹配的 Tag。")).Muted()
 				}
 			})
+			state := tagScroll.ScrollState()
+			if b.tagScrollReset {
+				state.ScrollTo(0)
+				b.tagScrollReset = false
+				b.tagScrollStale = true
+			}
+			if b.tagScrollStale {
+				b.tagScrollStale = false
+				if !b.tagDone && b.tagPager != nil {
+					m.invalidator.Invalidate()
+				}
+			} else if !b.busy && !b.tagDone && b.tagPager != nil && state.Viewport > 0 && state.Content-state.Offset-state.Viewport < 120 {
+				b.loadMoreTags(m)
+			}
 		})
 	})
 	ui.Divider(c)
+	if b.result != "" {
+		ui.Paragraph(c, L(b.result), 2)
+	}
 	ui.Column(c).FillWidth().Pad(10).Gap(4).Background(c.Theme().Card).Border(1, c.Theme().Border).Radius(8).Children(func() {
 		lines := detailLines(b.detail)
 		if len(lines) == 0 {

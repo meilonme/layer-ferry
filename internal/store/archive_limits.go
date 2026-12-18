@@ -29,6 +29,7 @@ func preflightDockerLayers(ctx context.Context, filename string, layers map[stri
 	defer f.Close()
 	tr := tar.NewReader(contextReader{ctx, f})
 	remaining := limit
+	seen := map[string]bool{}
 	for {
 		h, err := tr.Next()
 		if err == io.EOF {
@@ -40,6 +41,7 @@ func preflightDockerLayers(ctx context.Context, filename string, layers map[stri
 		if !layers[h.Name] {
 			continue
 		}
+		seen[h.Name] = true
 		br := bufio.NewReader(tr)
 		magic, _ := br.Peek(4)
 		var reader io.Reader = br
@@ -65,5 +67,11 @@ func preflightDockerLayers(ctx context.Context, filename string, layers map[stri
 		}
 		remaining -= n
 	}
-	return ctx.Err()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if len(seen) != len(layers) {
+		return errors.New("Docker Archive 镜像层预检不完整")
+	}
+	return nil
 }

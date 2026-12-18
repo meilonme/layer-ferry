@@ -61,6 +61,9 @@ func TestRegistryPersistence(t *testing.T) {
 	if err = s.Add("duplicate", "https://localhost:5000/"); err == nil {
 		t.Fatal("duplicate accepted")
 	}
+	if err = s.Add("duplicate-case", "https://LOCALHOST:5000"); err == nil {
+		t.Fatal("case-variant duplicate accepted")
+	}
 	s.Close()
 	s, err = Open(dir)
 	if err != nil {

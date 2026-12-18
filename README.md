@@ -8,7 +8,7 @@ LayerFerry is a standalone Windows desktop manager for Docker and OCI container 
 
 ![LayerFerry registry manager in dark mode](docs/screenshots/en/registry.png)
 
-**Windows AMD64 · Portable · Native Go + Viva GUI · v1.0.0**
+**Windows AMD64 · Portable · Native Go + Viva GUI · v1.0.1**
 
 [Getting started](#getting-started) · [Features](#features) · [Screenshots](#screenshots) · [GUI framework](#gui-framework) · [Build from source](#build-from-source) · [Limitations](#limitations)
 
@@ -139,8 +139,8 @@ These limits can be changed in Settings and take effect after restarting. The st
 GitHub Actions builds and tests Windows AMD64 packages on pushes to `main`, pull requests, and manual runs. To publish a version, push a version tag pointing to the intended commit:
 
 ```bash
-git tag -a v1.0.0 -m "LayerFerry v1.0.0"
-git push origin v1.0.0
+git tag -a v1.0.1 -m "LayerFerry v1.0.1"
+git push origin v1.0.1
 ```
 
 Use a new, unused version for subsequent releases. The workflow validates the tag, builds with Go 1.27.5, runs tests and vet, checks the portable ZIP, and publishes the ZIP and its `.sha256` file to [GitHub Releases](https://github.com/meilonme/layer-ferry/releases). Prerelease tags are marked as prereleases; stable versions are published normally. Ordinary branch builds only create Actions artifacts. Existing releases are not overwritten.
@@ -171,7 +171,7 @@ The build creates `build/LayerFerry.exe` and `build/LayerFerry.ico`.
 To build a versioned portable ZIP with a SHA-256 checksum:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts/release.ps1 -Version 1.0.0
+powershell -ExecutionPolicy Bypass -File scripts/release.ps1 -Version 1.0.1
 ```
 
 Run regression tests and vulnerability checks:
